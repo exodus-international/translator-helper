@@ -264,6 +264,26 @@ test('a reviewer who may not edit is left in review whatever the handle asks', a
   assert.equal(translationPane().hasAttribute('readonly'), true);
 });
 
+test('a drafted YAML document in review still offers its changes from the AI, without a Live view', async () => {
+  render(
+    <Harness
+      variant="review"
+      contentLanguage="yaml"
+      translationContent={'title: Poziv\n'}
+      reviewConfig={{ canEdit: false, machineTranslation: { content: 'title: Appel\n', model: 'gpt-test' } }}
+    />,
+  );
+
+  assert.ok(await screen.findByRole('tab', { name: 'Changes from AI' }));
+  assert.ok(screen.getByRole('tab', { name: /Review/ }));
+  assert.equal(screen.queryByRole('tab', { name: 'Live' }), null);
+});
+
+test('a YAML document nobody drafted keeps its review without tabs', () => {
+  render(<Harness variant="review" contentLanguage="yaml" translationContent={'title: Poziv\n'} />);
+  assert.equal(screen.queryByRole('tab', { name: /Review/ }), null);
+});
+
 test('on a phone the translation pane opens the comments in one tap, with the open count on the button', async () => {
   const desktopWidth = window.innerWidth;
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 });
