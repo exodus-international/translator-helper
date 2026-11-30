@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, Ref, useEffect } from 'react';
+import { ReactNode, Ref, useEffect, useId } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { parseFrontmatter } from '@/lib/frontmatter';
@@ -23,13 +23,14 @@ import {
   StepperTrigger,
 } from '@/components/ui/stepper';
 import { DOCUMENT_STATUS_SEQUENCE, getDocumentStatusConfig } from '@/constants/document-status';
-import { SuggestionStatus } from '@/generated/prisma/enums';
+import { DocumentStatus, SuggestionStatus } from '@/generated/prisma/enums';
 import { getStatusStep, isDraftPhase, isStepCompleted, isTranslationStarted } from '@/lib/document-status';
 import { isAdminClient } from '@/lib/permissions-client';
 import { SessionUser } from '@/lib/session';
 import { useTrailStore } from '@/lib/page-trail';
 import { EditorProvider, useEditorStore } from '@/lib/stores/editor-provider';
 import { useAutoSave, useDraftRestoreOffer } from '@/lib/stores/hooks';
+import { useStatusTransitionPending } from '@/lib/stores/status-transition';
 import { buildProjectPath } from '@/domain/source-project/source-project-url';
 
 function getContentWithoutFrontmatter(text: string) {
@@ -61,11 +62,13 @@ interface ViewerConfig {
   layout?: 'default' | 'zen';
   viewerRef?: Ref<SourceTranslationViewerHandle>;
   sourceVersion: any;
+  documentTitle: string;
   user: SessionUser;
   /** Resolved on the server against this version's language. */
   canDeploy: boolean;
   /** On this language's team, or an administrator: may move the version's status. */
   canChangeStatus: boolean;
+  readOnlyReview?: boolean;
   canEditSource: CapFn;
   canCreateSuggestions?: CapFn;
   disableReopen?: CapFn;
@@ -75,8 +78,6 @@ interface ViewerConfig {
   /** Version id when this document is eligible for audio; enables the Audio text tab. */
   audioTextVersionId?: string | null;
   onEditSuggestion?: (id: string, data: { comment: string; proposedText?: string }) => Promise<void>;
-  /** The language this editor is open on, for the shell's trail. */
-  targetLanguageName?: string | null;
   /** The editor's own controls, drawn in the document panel's header row. */
   panelActions?: ReactNode;
   /** Toggles zen mode; the panel's folded rail keeps a button for it. */
@@ -112,9 +113,11 @@ function EditorViewer({
   layout = 'default',
   viewerRef,
   sourceVersion,
+  documentTitle,
   user,
   canDeploy,
   canChangeStatus,
+  readOnlyReview,
   canEditSource,
   canCreateSuggestions,
   disableReopen,
@@ -174,6 +177,8 @@ function EditorViewer({
   const handleStatusChange = useEditorStore((s) => s.handleStatusChange);
   const openReviewDialog = useEditorStore((s) => s.openReviewDialog);
   const documentId = useEditorStore((s) => s.documentId);
+  const approvalHintId = useId();
+  const statusChanging = useStatusTransitionPending(targetVersion?.id ?? '');
 
   const requestedTranslationView = useEditorStore((s) => s.requestedTranslationView);
   const requestTranslationView = useEditorStore((s) => s.requestTranslationView);
@@ -204,11 +209,32 @@ function EditorViewer({
   const resolvedReviewConfig = reviewConfig
     ? {
         canEdit: evalCap(reviewConfig.canEdit, targetVersion),
+        editDisabled: statusChanging,
         renderEditActions: reviewConfig.renderEditActions,
         showEditButton: reviewConfig.showEditButton ? evalCap(reviewConfig.showEditButton, targetVersion) : false,
         machineTranslation: reviewConfig.machineTranslation ?? null,
       }
     : undefined;
+
+  const isAiReview = variant === 'review' && !!resolvedReviewConfig?.machineTranslation;
+  const inReview = targetVersion?.status === DocumentStatus.PENDING_REVIEW;
+  const statusControl = targetVersion ? (
+    <StatusDropdown
+      currentStatus={targetVersion.status}
+      versionId={targetVersion.id}
+      user={user}
+      canDeploy={canDeploy}
+      canChangeStatus={canChangeStatus}
+      documentId={documentId}
+      disabled={isAnyLoading}
+      onStatusChange={handleStatusChange}
+      onReviewRequested={openReviewDialog}
+      openSuggestionsCount={openSuggestionsCount}
+      allowedStatuses={isAiReview ? AI_REVIEW_STATUSES : undefined}
+      primaryApproval={isAiReview && inReview}
+      approvalHintId={isAiReview && inReview && openSuggestionsCount > 0 ? approvalHintId : undefined}
+    />
+  ) : undefined;
 
   const handleSourceSave = async () => {
     await saveSource(sourceVersion.id);
@@ -252,20 +278,35 @@ function EditorViewer({
       onSourceDelete={handleSourceDelete}
       sourceEditContent={sourceEditContent}
       reviewConfig={resolvedReviewConfig}
+      aiReviewHeader={
+        isAiReview
+          ? {
+              title: documentTitle,
+              sourceLanguage: sourceVersion.language.name,
+              action: !inReview || canChangeStatus ? statusControl : undefined,
+              approvalHintId,
+            }
+          : undefined
+      }
+      translationAlternative={
+        isAiReview && inReview && resolvedReviewConfig?.showEditButton && targetVersion && contentLanguage === 'markdown'
+          ? { versionId: targetVersion.id, language: targetVersion.language.name }
+          : undefined
+      }
       suggestions={suggestions}
       canCreateSuggestions={resolvedCanCreateSuggestions}
       currentUserId={user.id}
       onSuggestionClick={() => {}}
-      onApplySuggestion={applySuggestion}
-      onDismissSuggestion={dismissSuggestion}
-      onReopenSuggestion={reopenSuggestion}
-      onEditSuggestion={editSuggestion}
+      onApplySuggestion={readOnlyReview ? undefined : applySuggestion}
+      onDismissSuggestion={readOnlyReview ? undefined : dismissSuggestion}
+      onReopenSuggestion={readOnlyReview ? undefined : reopenSuggestion}
+      onEditSuggestion={readOnlyReview ? undefined : editSuggestion}
       onCreateSuggestion={createSuggestion}
       documentVersion={targetVersion?.version ?? 1}
       isApplyingSuggestion={isApplyingSuggestion}
       isDismissingSuggestion={isDismissingSuggestion}
-      onReply={replySuggestion}
-      onCreateGeneralThread={createGeneralThread}
+      onReply={readOnlyReview ? undefined : replySuggestion}
+      onCreateGeneralThread={readOnlyReview ? undefined : createGeneralThread}
       disableReopen={resolvedDisableReopen}
       sidebarSummary={
         <>
@@ -288,24 +329,7 @@ function EditorViewer({
           ]
             .filter(Boolean)
             .join(' · ')}
-          statusControl={
-            targetVersion ? (
-              // The status is a field of the document, so it lives in the panel
-              // beside language, translator and reviewer — not in the toolbar.
-              <StatusDropdown
-                currentStatus={targetVersion.status}
-                versionId={targetVersion.id}
-                user={user}
-                canDeploy={canDeploy}
-                canChangeStatus={canChangeStatus}
-                documentId={documentId}
-                disabled={isAnyLoading}
-                onStatusChange={handleStatusChange}
-                onReviewRequested={openReviewDialog}
-                openSuggestionsCount={openSuggestionsCount}
-              />
-            ) : undefined
-          }
+          statusControl={isAiReview ? undefined : statusControl}
           status={targetVersion?.status}
           translator={targetVersion?.user ?? null}
           reviewer={targetVersion?.reviewer}
@@ -330,6 +354,8 @@ function EditorViewer({
 // ──────────────────────────────────────────────────────────────
 // Internal: collapsible details (stepper + extras + activity log)
 // ──────────────────────────────────────────────────────────────
+
+const AI_REVIEW_STATUSES = [DocumentStatus.PENDING_REVIEW, DocumentStatus.APPROVED, DocumentStatus.DEPLOYED];
 
 const STATUS_STEPS = DOCUMENT_STATUS_SEQUENCE.map((status, index) => ({
   status,
@@ -447,6 +473,7 @@ interface DocumentEditorProps {
   canDeploy: boolean;
   /** On this language's team, or an administrator: may move the version's status. */
   canChangeStatus: boolean;
+  readOnlyReview?: boolean;
 
   // Header — page-supplied, and now only for chrome a view adds to itself:
   // zen mode's own bar. The default layout has none.
@@ -505,6 +532,7 @@ export function DocumentEditor({
   user,
   canDeploy,
   canChangeStatus,
+  readOnlyReview,
   header,
   fullscreen,
   outerClassName,
@@ -599,9 +627,11 @@ export function DocumentEditor({
               layout={layout}
               viewerRef={viewerRef}
               sourceVersion={sourceVersion}
+              documentTitle={document.title}
               user={user}
               canDeploy={canDeploy}
               canChangeStatus={canChangeStatus}
+              readOnlyReview={readOnlyReview}
               canEditSource={canEditSource}
               canCreateSuggestions={canCreateSuggestions}
               disableReopen={disableReopen}

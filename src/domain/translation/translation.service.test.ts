@@ -46,6 +46,19 @@ const promptBase = {
   sourceContent: 'title: Hello',
 };
 
+test('an excerpt keeps the language instructions and adds guidance for just the selected text', () => {
+  const [system, user] = buildTranslationMessages({
+    ...promptBase,
+    sourceContent: 'Walk with me.',
+    languageInstructions: 'Keep the liturgical register.',
+    excerpt: { guidance: 'Keep the sentence short' },
+  });
+  assert.match(system.content, /Keep the liturgical register/);
+  assert.match(user.content, /Translate only the selection/);
+  assert.match(user.content, /Reviewer guidance for this selection: Keep the sentence short/);
+  assert.match(user.content, /Selected source passage:\n\nWalk with me\.$/);
+});
+
 test('buildTranslationMessages uses the Markdown prompt by default', () => {
   const messages = buildTranslationMessages({ ...promptBase, originalFilename: 'description.md' });
   assert.ok(messages[0].content.includes('Markdown'));

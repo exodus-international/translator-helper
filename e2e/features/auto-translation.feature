@@ -16,11 +16,14 @@ Feature: Automatic AI translation
     Then AI translation should report 1 of 1 translated
     And "Day 1 - The Call" should be marked as AI-translated on the board
     When I open "Day 1 - The Call" in French
-    Then its status should be "PENDING_REVIEW"
-    And the translation should be marked as AI-translated
-    And the translation should read "AI STUB"
+    Then the translation should be marked as AI-translated
+    And the translation preview should contain "AI STUB"
+    When I generate an alternative from the English preview with guidance "Keep it natural"
+    Then the suggested translation should read "Votre chemin commence aujourd’hui."
+    When I replace the first word of the translation with the alternative and save
+    Then the translation preview should contain "Votre chemin commence aujourd’hui. STUB"
     When I edit the translation in review to read "Traduction relue par l'equipe."
     Then the translation should read "Traduction relue par l'equipe."
     And the changes from the AI draft should show "AI STUB" replaced by "Traduction relue par l'equipe."
-    When I approve the translation
+    When I approve the AI translation from the review workspace
     Then its status should be "APPROVED"

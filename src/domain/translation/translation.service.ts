@@ -11,6 +11,8 @@ export interface TranslateWithChatGPTParams {
   originalFilename?: string | null;
   /** What the model is told about the Scripture placeholders in `sourceContent`. */
   scripturePrompt?: string;
+  /** A reviewer is translating a selection instead of the complete document. */
+  excerpt?: { guidance?: string };
 }
 
 /**
@@ -34,6 +36,7 @@ export function buildTranslationMessages({
   currentTranslation,
   originalFilename,
   scripturePrompt,
+  excerpt,
 }: TranslateWithChatGPTParams) {
   const format = promptFormatFor(originalFilename);
   const isYaml = format === 'yaml';
@@ -47,13 +50,18 @@ export function buildTranslationMessages({
   });
 
   const userPrompt = [
-    `Translate the following document titled "${documentTitle}" from ${sourceLanguageName} to ${targetLanguageName}.`,
+    excerpt
+      ? `Produce one alternative translation of the selected passage from "${documentTitle}", from ${sourceLanguageName} to ${targetLanguageName}. Translate only the selection. Match its existing Markdown, preserve meaning and placeholders, and return only the replacement text, without adding markup around it.`
+      : `Translate the following document titled "${documentTitle}" from ${sourceLanguageName} to ${targetLanguageName}.`,
     isYaml
       ? 'Return only the raw translated YAML, preserving its structure. Do not wrap it in Markdown code fences (```). Do not add explanations.'
       : 'Return only the translated Markdown. Do not add explanations.',
     currentTranslation ? `Existing translation draft (use as reference if it is helpful):\n${currentTranslation}` : '',
+    excerpt?.guidance
+      ? `Reviewer guidance for this selection: ${excerpt.guidance}. Follow it where consistent with the system instructions and the source meaning.`
+      : '',
     scripturePrompt ?? '',
-    'Source content:',
+    excerpt ? 'Selected source passage:' : 'Source content:',
     sourceContent,
   ]
     .filter(Boolean)

@@ -13,7 +13,8 @@ interface CopyAllButtonProps {
   /** Everything in the pane, as written -- the Markdown, not the preview. */
   text: string;
   /** Which pane, as a translator names it: "source" or "translation". */
-  pane: 'source' | 'translation';
+  pane: 'source' | 'translation' | 'ai-draft';
+  format?: 'Markdown' | 'YAML';
 }
 
 /**
@@ -28,7 +29,7 @@ interface CopyAllButtonProps {
  * The icon turns into a tick where the translator is already looking, and the
  * toast says the same for a screen reader.
  */
-export function CopyAllButton({ text, pane }: CopyAllButtonProps) {
+export function CopyAllButton({ text, pane, format }: CopyAllButtonProps) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -39,7 +40,8 @@ export function CopyAllButton({ text, pane }: CopyAllButtonProps) {
     [],
   );
 
-  const name = pane === 'source' ? 'Source' : 'Translation';
+  const name = { source: 'Source', translation: 'Translation', 'ai-draft': 'Original AI draft' }[pane];
+  const label = format ? `Copy ${format} from ${name.toLowerCase()}` : `Copy all ${pane} text`;
 
   const copy = async () => {
     try {
@@ -60,8 +62,8 @@ export function CopyAllButton({ text, pane }: CopyAllButtonProps) {
       type="button"
       variant="ghost"
       size="icon-sm"
-      aria-label={`Copy all ${pane} text`}
-      title={`Copy all ${pane} text`}
+      aria-label={label}
+      title={label}
       disabled={text.length === 0}
       onClick={copy}
     >

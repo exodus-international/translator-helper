@@ -13,6 +13,7 @@ interface RawEditorPaneProps {
   placeholder?: string;
   currentLine?: number;
   highlightLine?: number;
+  comparison?: { ranges: readonly { from: number; to: number }[]; side: 'original' | 'current' };
   language?: string;
   fullHeight?: boolean;
   className?: string;
@@ -46,6 +47,7 @@ export const RawEditorPane = forwardRef<CodeEditorHandle, RawEditorPaneProps>(fu
     placeholder,
     currentLine,
     highlightLine,
+    comparison,
     language,
     fullHeight = false,
     className,
@@ -82,6 +84,7 @@ export const RawEditorPane = forwardRef<CodeEditorHandle, RawEditorPaneProps>(fu
           placeholder={placeholder}
           currentLine={currentLine}
           highlightLine={highlightLine}
+          comparison={comparison}
           language={language}
           suggestions={suggestions}
           onSuggestionClick={onSuggestionClick}

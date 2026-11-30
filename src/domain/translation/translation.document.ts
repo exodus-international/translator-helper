@@ -13,7 +13,10 @@ import { translateDocumentSchema } from './translation.types';
  * It does not authorize: the server action asks first, and the worker runs
  * jobs a project manager queued.
  */
-export async function translateDocument(input: unknown, options: { signal?: AbortSignal } = {}) {
+export async function translateDocument(
+  input: unknown,
+  options: { signal?: AbortSignal; excerpt?: { guidance?: string } } = {},
+) {
   const validated = translateDocumentSchema.parse(input);
   const targetLanguage = await getLanguageById(validated.targetLanguageId);
 
@@ -39,6 +42,7 @@ export async function translateDocument(input: unknown, options: { signal?: Abor
       currentTranslation: validated.currentTranslation,
       originalFilename: validated.originalFilename,
       scripturePrompt: scripture?.prompt,
+      excerpt: options.excerpt,
     },
     options,
   );

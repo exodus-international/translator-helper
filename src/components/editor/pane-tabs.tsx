@@ -28,11 +28,13 @@ export function PaneTabs<T extends string>({
   onValueChange,
   tabs,
   mounted,
+  label,
 }: {
   value: T;
   onValueChange: (value: T) => void;
   tabs: PaneTab<T>[];
   mounted: boolean;
+  label?: string;
 }) {
   if (!mounted) {
     return (
@@ -57,7 +59,7 @@ export function PaneTabs<T extends string>({
 
   return (
     <Tabs className="min-w-0 max-w-full" value={value} onValueChange={(next) => onValueChange(next as T)}>
-      <TabsList className={cn(WRAP, 'max-md:[&_svg]:hidden')}>
+      <TabsList className={cn(WRAP, 'max-md:[&_svg]:hidden')} aria-label={label}>
         {tabs.map((tab) => (
           <TabsTrigger key={tab.value} value={tab.value} className="h-[25px]">
             {tab.icon}
