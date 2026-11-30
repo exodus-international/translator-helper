@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, Ref, useEffect, useId } from 'react';
+import { type ComponentType, ReactNode, Ref, useEffect, useId } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { parseFrontmatter } from '@/lib/frontmatter';
@@ -50,7 +50,7 @@ type CapFn<T = boolean> = T | ((targetVersion: any) => T);
 
 interface ReviewConfig {
   canEdit: CapFn;
-  renderEditActions: (args: { exitEditMode: () => void }) => ReactNode;
+  EditActions: ComponentType<{ exitEditMode: () => void }>;
   /** Shows an Edit button on the translation pane; otherwise only the Scripture check opens the editor. */
   showEditButton?: CapFn;
   /** The model's draft this text started from: marks the pane and offers a diff against it. */
@@ -210,7 +210,7 @@ function EditorViewer({
     ? {
         canEdit: evalCap(reviewConfig.canEdit, targetVersion),
         editDisabled: statusChanging,
-        renderEditActions: reviewConfig.renderEditActions,
+        EditActions: reviewConfig.EditActions,
         showEditButton: reviewConfig.showEditButton ? evalCap(reviewConfig.showEditButton, targetVersion) : false,
         machineTranslation: reviewConfig.machineTranslation ?? null,
       }

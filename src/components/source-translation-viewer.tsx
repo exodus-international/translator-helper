@@ -43,7 +43,7 @@ import {
   X,
 } from 'lucide-react';
 import { DiffEditor } from '@/components/editor/diff-editor';
-import { ReactNode, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { type ComponentType, ReactNode, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ReaderPreview } from '@/components/reader-preview';
 import { SuggestionWithUser } from '@/domain/suggestion/suggestion.types';
 import type { LintDiagnostic } from '@/lib/lint';
@@ -117,7 +117,7 @@ interface SourceTranslationViewerProps {
   reviewConfig?: {
     canEdit?: boolean;
     editButtonLabel?: string;
-    renderEditActions?: (ctx: { exitEditMode: () => void }) => ReactNode;
+    EditActions?: ComponentType<{ exitEditMode: () => void }>;
     editingDefault?: boolean;
     editDisabled?: boolean;
     headerExtra?: ReactNode;
@@ -696,8 +696,9 @@ const SourceTranslationViewerInner = forwardRef<SourceTranslationViewerHandle, S
       toast.success('Alternative inserted. Save your changes when ready.');
     };
 
-    const translationEditActions = variant === 'review' && isReviewEditing
-      ? reviewConfig?.renderEditActions?.({ exitEditMode: exitReviewEditMode })
+    const EditActions = reviewConfig?.EditActions;
+    const translationEditActions = variant === 'review' && isReviewEditing && EditActions
+      ? <EditActions exitEditMode={exitReviewEditMode} />
       : null;
 
     useImperativeHandle(

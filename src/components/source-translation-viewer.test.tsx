@@ -238,7 +238,7 @@ test('a reviewer who may edit enters and leaves edit mode through the handle and
       viewerRef={ref}
       reviewConfig={{
         canEdit: true,
-        renderEditActions: ({ exitEditMode }) => (
+        EditActions: ({ exitEditMode }) => (
           <button type="button" onClick={exitEditMode}>
             Done editing
           </button>

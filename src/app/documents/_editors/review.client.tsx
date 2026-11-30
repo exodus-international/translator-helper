@@ -102,7 +102,7 @@ export default function ReviewClient({
         reviewConfig={{
           canEdit: (tv) => reviewEditControls(tv?.status, reviewEditing).canEdit,
           showEditButton: (tv) => reviewEditControls(tv?.status, reviewEditing).showEditButton,
-          renderEditActions: ({ exitEditMode }) => <ReviewEditActions exitEditMode={exitEditMode} />,
+          EditActions: ReviewEditActions,
           machineTranslation,
         }}
         onEditSuggestion={async (suggestionId, data) => {
