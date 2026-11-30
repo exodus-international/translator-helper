@@ -41,7 +41,8 @@ export function CopyAllButton({ text, pane, format }: CopyAllButtonProps) {
   );
 
   const name = { source: 'Source', translation: 'Translation', 'ai-draft': 'Original AI draft' }[pane];
-  const label = format ? `Copy ${format} from ${name.toLowerCase()}` : `Copy all ${pane} text`;
+  const labelName = { source: 'source', translation: 'translation', 'ai-draft': 'original AI draft' }[pane];
+  const label = format ? `Copy ${format} from ${labelName}` : `Copy all ${pane} text`;
 
   const copy = async () => {
     try {

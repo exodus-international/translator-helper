@@ -161,6 +161,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
   },
   'translation/translation.actions.ts': {
     translateDocumentAction: ['authenticated'],
+    suggestReviewTranslationAction: ['authenticated', 'language:reviewer'],
   },
   'user-language/user-language.actions.ts': {
     listTranslationProjectMembersAction: ['authenticated'],
