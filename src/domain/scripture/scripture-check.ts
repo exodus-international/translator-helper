@@ -23,10 +23,12 @@ import { choosePassage, quotedScore } from './numbering';
  * Pure, so the panel and its tests share one reading of the rules.
  *
  * A citation in English notation is RSV-CE numbering by convention, so its
- * target form is safe to write in. One already in the target's notation may
- * use either numbering: it is trusted when the source cites a passage the
- * target renders exactly so, and otherwise flagged for a person rather than
- * renumbered -- a silently wrong verse is worse than a flagged one.
+ * target form is safe to write in, unless the target's own numbering names
+ * other verses and no quoted text says which is meant. One already in the
+ * target's notation may use either numbering: it is trusted when the source
+ * cites a passage the target renders exactly so, and otherwise flagged for a
+ * person rather than renumbered -- a silently wrong verse is worse than a
+ * flagged one.
  */
 
 /** Statuses meaning the match is not a Bible reference at all ("At 5:30"). */
