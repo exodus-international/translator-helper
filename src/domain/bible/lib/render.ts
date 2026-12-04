@@ -77,7 +77,9 @@ export interface Segment {
 const formatRange = (r: Segment['ranges'][number], f: ReferenceFormat) => {
   const start = `${r.from}${r.fromPart ?? ''}`
   if (r.toChapter !== undefined) return `${start}${f.chapterRangeSep}${r.toChapter}${f.chapterVerseSep}${r.to}${r.toPart ?? ''}`
-  return r.from === r.to ? `${r.from}${r.fromPart ?? r.toPart ?? ''}` : `${start}${f.verseRangeSep}${r.to}${r.toPart ?? ''}`
+  // "16a-16b" is two parts of one verse: a range all the same.
+  const oneVerse = r.from === r.to && !(r.fromPart && r.toPart && r.fromPart !== r.toPart)
+  return oneVerse ? `${r.from}${r.fromPart ?? r.toPart ?? ''}` : `${start}${f.verseRangeSep}${r.to}${r.toPart ?? ''}`
 }
 
 /** Books of one chapter are cited by verse alone: "Jude 5", not "Jude 1:5". */

@@ -31,6 +31,7 @@ const cases: Array<[string, string, Segment[], string]> = [
   ['hu', 'Mt', [crossing], 'Mt 9,35–10,1.5a.6-8'],
   ['pl', 'Mt', [crossing], 'Mt 9,35–10,1.5a.6–8'],
   ['en', 'Ps', [{ chapter: 118, ranges: [{ from: 25, to: 27, toPart: 'a' }, { from: 1, to: 3, fromPart: 'b' }] }], 'Ps 118:25-27a, 1b-3'],
+  ['hr', 'Iv', [{ chapter: 3, ranges: [{ from: 16, to: 16, fromPart: 'a', toPart: 'b' }] }], 'Iv 3,16a-16b'],
 ]
 
 for (const [language, abbreviation, segments, expected] of cases) {
