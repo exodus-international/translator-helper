@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { BibleTranslationDto } from '@/domain/bible/bible.service';
 import type { PassageResult } from '@/domain/bible/bible.types';
 import { citationKey, findCitations, isVerseTag, untaggedReading } from '@/domain/scripture/citations';
-import { choosePassage, quotedScore } from '@/domain/scripture/numbering';
+import { sourcePassage } from '@/domain/scripture/numbering';
 import { isResolved } from '@/domain/scripture/scripture-check';
 import { bibleForLanguage, identifyReading, resolvePassage, resolvePassages } from './scripture-client';
 
@@ -125,10 +125,8 @@ export function ScriptureProvider({
       let unchecked = refs.filter((ref) => !passages.has(ref)).length;
       // A citation the two numberings read apart is the passage its English quotation is.
       for (const citation of citations) {
-        const result = passages.get(citation.text);
-        const score = result?.native ? quotedScore(sourceContent, citation, isVerseTag(sourceContent, citation)) : null;
-        const choice = score && choosePassage(result, score, 'source', 'source');
-        if (choice && !choice.ambiguous && choice.passage) passages.set(citation.text, choice.passage);
+        const passage = sourcePassage(sourceContent, citation, passages.get(citation.text));
+        if (passage) passages.set(citation.text, passage);
       }
       let reading = tag ? (passages.get(tag.text) ?? null) : null;
       if (untagged) {

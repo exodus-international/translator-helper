@@ -1,4 +1,4 @@
-import { findQuotedText, headingReadings, similarity, type Citation } from './citations';
+import { findQuotedText, headingReadings, isVerseTag, similarity, type Citation } from './citations';
 
 /**
  * Which numbering a citation is written in. English citations are RSV-CE's by
@@ -84,4 +84,15 @@ export function quotedScore(text: string, citation: Citation, verseTag: boolean)
     return readings.length ? (passage) => (passage ? Math.max(...readings.map((q) => similarity(q.plain, passage))) : 0) : null;
   }
   return scoreAgainst(findQuotedText(text, citation)?.plain);
+}
+
+/**
+ * The passage a source citation is, read as the source's quoted text says: a
+ * reading only one numbering can make is that one, quoted or not. When nothing
+ * decides, the result stays as resolved, both readings in it.
+ */
+export function sourcePassage<T extends Readable>(text: string, citation: Citation, result: T | undefined): T | undefined {
+  const score = result?.native ? quotedScore(text, citation, isVerseTag(text, citation)) : null;
+  const choice = choosePassage(result, score, 'source', 'source');
+  return choice.ambiguous ? result : choice.passage;
 }

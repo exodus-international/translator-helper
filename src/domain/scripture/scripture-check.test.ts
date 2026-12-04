@@ -11,6 +11,7 @@ import {
   quoteEdit,
   sourceOnlyCitations,
 } from './scripture-check';
+import { sourcePassage } from './numbering';
 
 const ok = (ref: string, rendered: string, verses: string[]): PassageResult => ({
   ref,
@@ -313,4 +314,11 @@ test('a reading that is another passage is flagged, and its text is not offered 
   const part = check('„Braćo moja, vjeru u Gospodina“ (Jak 2,1-4)')[0]!;
   assert.equal(part.quote?.otherPassage, false);
   assert.ok(quoteEdit(part));
+});
+
+test("a source verse_tag only the target's own numbering can read is that reading, with nothing quoted", () => {
+  const native = ok('Joel 4:1', 'Jl 4,1', ['Jer gle, u dane one.']);
+  const result: PassageResult = { ref: 'Joel 4:1', status: 'out_of_range', notes: [], native };
+  const text = '---\nverse_tag: Joel 4:1\n---\n';
+  assert.equal(sourcePassage(text, findCitations(text)[0]!, result), native);
 });
