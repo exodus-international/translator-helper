@@ -1,3 +1,10 @@
+## [1.6.2](https://github.com/exodus-international/translator-helper/compare/v1.6.1...v1.6.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **scripture:** set filled Bible readings like the source reading (EXODUS-83) ([#343](https://github.com/exodus-international/translator-helper/issues/343)) ([d49a914](https://github.com/exodus-international/translator-helper/commit/d49a914de9dd7464ce52469b8889aaa05c135ab9))
+* **suggestions:** apply the wording the reviewer typed, on the words it was made on ([#344](https://github.com/exodus-international/translator-helper/issues/344)) ([d35db5d](https://github.com/exodus-international/translator-helper/commit/d35db5d08b1ba103a7fe20187a7ad18a14374f87))
 ## [1.6.1](https://github.com/exodus-international/translator-helper/compare/v1.6.0...v1.6.1) (2026-11-27)
 
 

@@ -1,5 +1,6 @@
 import { parseFrontmatter } from '@/lib/frontmatter';
 import {
+  coverage,
   findCitations,
   findQuotedText,
   formatInlineQuote,
@@ -11,6 +12,7 @@ import {
   untaggedReading,
   type Reading,
 } from './citations';
+import { choosePassage, scoreAgainst, type Choice } from './numbering';
 
 export { similarity, type Reading };
 
@@ -76,23 +78,6 @@ const PLACEHOLDERS = new RegExp(PLACEHOLDER.source, 'g');
 
 const placeholder = (n: number) => `{{bible:${n}}}`;
 
-/** How much of `part`'s words `whole` has, from 0 to 1: a quotation of a few words from a long verse scores high. */
-function coverage(part: string, whole: string): number {
-  const words = (text: string) => text.toLowerCase().match(/\p{L}+/gu) ?? [];
-  const pool = new Map<string, number>();
-  for (const w of words(whole)) pool.set(w, (pool.get(w) ?? 0) + 1);
-  const quoted = words(part);
-  let found = 0;
-  for (const w of quoted) {
-    const left = pool.get(w) ?? 0;
-    if (left > 0) {
-      found++;
-      pool.set(w, left - 1);
-    }
-  }
-  return quoted.length ? found / quoted.length : 0;
-}
-
 // ─── Finding Scripture in the source ──────────────────────
 
 /** The readings in a document body, given its `verse_tag`. */
@@ -120,9 +105,13 @@ export interface PassageResult {
   ref: string;
   status: string;
   rendered?: string;
+  /** `rendered` as a `verse_tag` is written, where the language writes tags its own way. */
+  tag?: string;
   verses?: Array<{ text: string }>;
   notes?: string[];
-  source?: { text?: string };
+  source?: { text?: string; verses?: Array<{ text: string }> };
+  /** The reference in the target Bible's own numbering, when that is other verses (see bible.passages). */
+  native?: PassageResult;
 }
 
 type Resolved = PassageResult & { rendered: string; verses: Array<{ text: string }> };
@@ -140,7 +129,13 @@ const inAppBible: PassageLookup = async (refs, languageCode) => {
   const { bibleForLanguage, resolvePassages } = await import('@/domain/bible/bible.service');
   const bible = await bibleForLanguage(languageCode);
   if (!bible) return null;
-  const { results } = await resolvePassages(refs, bible.code, { rendered: true, text: true, verses: true, source: true });
+  const { results } = await resolvePassages(refs, bible.code, {
+    rendered: true,
+    text: true,
+    verses: true,
+    source: true,
+    native: true,
+  });
   return new Map(results.map((r) => [r.ref, r]));
 };
 
@@ -156,9 +151,16 @@ const noIdentify: PassageIdentify = async () => null;
 
 // ─── Text ─────────────────────────────────────────────────
 
-/** The reading as an italic block, a verse per line when the source had one. */
-const formatResolvedReading = (passage: Resolved, linePerVerse: boolean) =>
-  formatReading(passage.verses.map((v) => v.text), linePerVerse);
+/**
+ * The reading as italic text, in the paragraphs and line breaks of the source.
+ * The RSV-CE verses say which verses each source paragraph holds.
+ */
+const formatResolvedReading = (passage: Resolved, reading: Reading) =>
+  formatReading(
+    passage.verses.map((v) => v.text),
+    reading.layout,
+    passage.source?.verses?.map((v) => v.text),
+  );
 
 // ─── Preparing and restoring ──────────────────────────────
 
@@ -250,6 +252,18 @@ export async function prepareScripture(
   // Most languages have no Bible, and their translations are the model's as before: a notice on every one would only be noise.
   if (!results || [...results.values()].every((r) => r.status === 'unknown_language')) return unchanged(source);
 
+  // A citation the RSV-CE numbering and the Bible's own read as different
+  // verses (a lectionary psalm) is read as the English quoted with it says;
+  // with nothing quoted, as RSV-CE, and a notice names the other reading.
+  const choices = new Map<string, Choice<PassageResult>>();
+  const passage = (citation: string, quoted: string | null = null) => {
+    const known = choices.get(citation);
+    if (known && (!known.ambiguous || !quoted)) return known.passage;
+    const choice = choosePassage(results.get(citation), scoreAgainst(quoted), 'source', 'source');
+    if (!known || !choice.ambiguous) choices.set(citation, choice);
+    return choice.passage;
+  };
+
   const fills = new Map<string, { text: string; count: number; label: string }>();
   const fill = (text: string, label: string) => {
     const key = placeholder(fills.size + 1);
@@ -260,7 +274,7 @@ export async function prepareScripture(
   // Readings, replaced bottom up so the line numbers above stay valid.
   const placed: Array<{ key: string; reading: Reading }> = [];
   for (const reading of readings) {
-    const result = results.get(reading.citation);
+    const result = passage(reading.citation, reading.text);
     if (!isResolved(result)) {
       notices.push(...unresolvedNotice(reading.citation, result, 'reading'));
       continue;
@@ -278,7 +292,7 @@ export async function prepareScripture(
         `${reading.citation}: the English reading is shortened or from another translation. The full ${result.rendered} was inserted; trim it to match.`,
       );
     }
-    placed.push({ key: fill(formatResolvedReading(result, reading.linePerVerse), `the reading ${result.rendered}`), reading });
+    placed.push({ key: fill(formatResolvedReading(result, reading), `the reading ${result.rendered}`), reading });
   }
   const body = [...lines];
   for (const { key, reading } of placed.sort((a, b) => b.reading.start - a.reading.start)) {
@@ -292,9 +306,9 @@ export async function prepareScripture(
   const quotes: Array<{ from: number; to: number; key: string }> = [];
   for (const found of findCitations(bodyText)) {
     const citation = found.text;
-    const result = results.get(citation);
-    if (!isResolved(result) || !result.source?.text) continue;
     const quote = findQuotedText(bodyText, found);
+    const result = passage(citation, quote?.kind === 'quote' ? quote.plain : null);
+    if (!isResolved(result) || !result.source?.text) continue;
     if (quote?.kind !== 'quote' || quotes.some((q) => quote.from < q.to && q.from < quote.to)) continue;
     const likeness = similarity(quote.plain, result.source.text);
     // Similar is not enough: a quotation that drops a clause still scores high,
@@ -316,7 +330,7 @@ export async function prepareScripture(
   const citationKeys = new Map<string, string>();
   const hints: string[] = [];
   const withCitations = replaceCitations(bodyText, (citation, raw) => {
-    const result = results.get(citation);
+    const result = passage(citation);
     if (!isResolved(result)) return raw;
     const known = citationKeys.get(citation);
     if (known) {
@@ -325,19 +339,19 @@ export async function prepareScripture(
     }
     const key = fill(result.rendered, result.rendered);
     citationKeys.set(citation, key);
-    const text = result.verses.map((v) => v.text).join(' ');
+    const text = result.verses.map((v) => v.text).join(' ').replace(/\s+/g, ' ').trim();
     hints.push(`${key} (${result.rendered}): ${text.length > MAX_HINT_CHARS ? `${text.slice(0, MAX_HINT_CHARS)}…` : text}`);
     return key;
   });
   for (const citation of inline) {
     if (citationKeys.has(citation) || readings.some((r) => r.citation === citation)) continue;
-    notices.push(...unresolvedNotice(citation, results.get(citation), 'citation'));
+    notices.push(...unresolvedNotice(citation, passage(citation), 'citation'));
   }
 
-  const tag = verseTag ? results.get(verseTag) : undefined;
+  const tag = verseTag ? passage(verseTag) : undefined;
   // A passage found by its text is the verse_tag only once the reading was filled from it.
   const trusted = !foundByText || placed.some((p) => p.reading.citation === verseTag);
-  const verseTagValue = isResolved(tag) && trusted ? tag.rendered : null;
+  const verseTagValue = isResolved(tag) && trusted ? (tag.tag ?? tag.rendered) : null;
   if (verseTag && !foundByText && !verseTagValue && !readings.some((r) => r.citation === verseTag)) {
     notices.push(...unresolvedNotice(verseTag, tag, 'verse_tag'));
   }
@@ -346,6 +360,17 @@ export async function prepareScripture(
       `"${untagged.heading}" had no verse_tag; by its text the reading is ${verseTag}, so it was filled from ${verseTagValue} and verse_tag set to it. Check that it is the right passage.`,
     );
   }
+  for (const [citation, choice] of choices) {
+    if (!choice.ambiguous || !isResolved(choice.passage) || !isResolved(choice.other)) continue;
+    notices.push(
+      `${citation}: with RSV-CE numbering this is ${choice.passage.rendered}, but the Bible's own numbering makes it ${choice.other.rendered}, and no quoted text says which is meant. ${choice.passage.rendered} was used; check it.`,
+    );
+  }
+
+  // The readings in the order the source has them, to put back any the model moves.
+  const readingKeys = new Set(placed.map((p) => p.key));
+  const readingOrder = (text: string) => (text.match(PLACEHOLDERS) ?? []).filter((key) => readingKeys.has(key));
+  const sourceOrder = readingOrder(withCitations);
 
   const prompt =
     fills.size === 0
@@ -367,6 +392,18 @@ export async function prepareScripture(
     restore(translation) {
       const restoreNotices = [...notices];
       let content = translation;
+      // A reading is a block under its heading: one the model moved under another heading
+      // ("the Gospel under Isaiah") goes back to where the source has it.
+      const order = readingOrder(content);
+      if (
+        order.length === sourceOrder.length &&
+        order.some((key, i) => key !== sourceOrder[i]) &&
+        [...order].sort().join() === [...sourceOrder].sort().join()
+      ) {
+        let i = 0;
+        content = content.replace(PLACEHOLDERS, (key) => (readingKeys.has(key) ? sourceOrder[i++]! : key));
+        restoreNotices.push('The AI moved the readings out of order; each was put back where the source has it. Check that every reading is under its heading.');
+      }
       for (const [key, { text, count, label }] of fills) {
         const parts = content.split(key);
         if (parts.length - 1 < count) restoreNotices.push(`The AI dropped ${label}; add it where it belongs.`);

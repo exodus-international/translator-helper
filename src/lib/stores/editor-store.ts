@@ -29,9 +29,6 @@ import type { AnalyticsEvent, AnalyticsProperties } from '@/lib/analytics';
 import { clearDraft, readDraft, writeDraft, type Draft, type DraftStorage } from './editor-draft';
 import { isRefusal } from '@/lib/action-refusal';
 
-/** Scripture notices shown one toast each after an AI draft; the rest are counted. */
-const MAX_SCRIPTURE_NOTICES = 3;
-
 // ─── Types ───────────────────────────────────────────────────
 
 export type LoadingKey =
@@ -161,6 +158,14 @@ interface EditorState {
    */
   draftOffer: Draft | null;
 
+  /**
+   * What the last AI draft says about its Scripture: what the Bible could not
+   * supply, which numbering a psalm was read in, what the model dropped. Kept
+   * for the Scripture check to list until dismissed, since toasts are gone
+   * before the translator has worked through them.
+   */
+  scriptureNotices: string[];
+
   // Config (set once at init)
   documentId: string;
   targetLanguageId: string;
@@ -173,6 +178,7 @@ interface EditorState {
 interface EditorActions {
   requestTranslationView: (view: 'audio' | null) => void;
   setMarkdownGuideOpen: (open: boolean) => void;
+  dismissScriptureNotices: () => void;
 
   // Audio transcript
   setAudioTranscriptState: (state: AudioTranscriptState) => void;
@@ -318,6 +324,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
     audioTranscriptState: null,
     markdownGuideOpen: false,
     draftOffer: config.targetVersion ? readDraft(drafts, config.targetVersion.id, initialContent) : null,
+    scriptureNotices: [],
     documentId: config.documentId,
     targetLanguageId: config.targetLanguageId,
     translationProjectId: config.translationProjectId,
@@ -336,6 +343,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
     },
     setSourceEditContent: (sourceEditContent) => set({ sourceEditContent }),
     setMarkdownGuideOpen: (markdownGuideOpen) => set({ markdownGuideOpen }),
+    dismissScriptureNotices: () => set({ scriptureNotices: [] }),
 
     // ─── Version ───────────────────────────────────────
     setTargetVersion: (version) => set({ targetVersion: version }),
@@ -413,14 +421,14 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
           deps.notify.warning('Your edits were kept -- the AI draft would have replaced them. Ask for it again to use it.');
           return;
         }
-        set({ content: result.translatedContent, ...removeLoading(get(), 'aiTranslate') });
+        const { notices } = result;
+        set({ content: result.translatedContent, scriptureNotices: notices, ...removeLoading(get(), 'aiTranslate') });
         track('ai_translate_triggered', { overwrite: before.trim().length > 0 });
         deps.notify.success('AI translation generated successfully!');
-        // Scripture the Bible API could not supply, or the model mishandled.
-        const { notices } = result;
-        for (const notice of notices.slice(0, MAX_SCRIPTURE_NOTICES)) deps.notify.warning(notice);
-        if (notices.length > MAX_SCRIPTURE_NOTICES) {
-          deps.notify.warning(`${notices.length - MAX_SCRIPTURE_NOTICES} more Scripture references need checking.`);
+        // Scripture the Bible could not supply, or the model mishandled: listed in the Scripture check.
+        if (notices.length === 1) deps.notify.warning(notices[0]!);
+        else if (notices.length > 1) {
+          deps.notify.warning(`${notices.length} Scripture notes need checking. They are listed in the Scripture check.`);
         }
       } catch (error: any) {
         set(removeLoading(get(), 'aiTranslate'));
@@ -613,6 +621,9 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
     createSuggestion: async (data) => {
       const { targetVersion } = get();
       if (!targetVersion) return;
+      // The server records the words at the range from the stored text, so
+      // the stored text has to be the text the selection was made in.
+      if (!(await flushPendingEdits(get))) return;
       try {
         await deps.createSuggestion({
           documentVersionId: targetVersion.id,

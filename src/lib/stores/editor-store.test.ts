@@ -344,7 +344,7 @@ describe('translateWithAi', () => {
     assert.equal(store.getState().isLoading('aiTranslate'), false);
   });
 
-  it('warns about the Scripture the Bible API could not supply, a few at a time', async () => {
+  it('keeps the Scripture notes of a draft for the Scripture check, and says so once', async () => {
     const notices = ['A', 'B', 'C', 'D', 'E'].map((n) => `${n} 1:1: not in the Bible API`);
     const { deps, toasts } = fakeDeps({
       translateDocument: (async () => ({ translatedContent: 'AI draft', notices })) as EditorStoreDeps['translateDocument'],
@@ -355,10 +355,12 @@ describe('translateWithAi', () => {
       toasts.map((t) => [t.fn, t.args[0]]),
       [
         ['success', 'AI translation generated successfully!'],
-        ...notices.slice(0, 3).map((n) => ['warning', n]),
-        ['warning', '2 more Scripture references need checking.'],
+        ['warning', '5 Scripture notes need checking. They are listed in the Scripture check.'],
       ],
     );
+    assert.deepEqual(store.getState().scriptureNotices, notices);
+    store.getState().dismissScriptureNotices();
+    assert.deepEqual(store.getState().scriptureNotices, []);
   });
 
   it('does not ask the model when the edits it would replace could not be saved', async () => {
