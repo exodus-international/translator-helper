@@ -239,12 +239,15 @@ const MIN_QUOTED_SHARE = 0.9;
 
 /**
  * The text a citation quotes. For `verse_tag`, the day's main reading: the
- * reading under a heading that is most like the passage.
+ * reading under a heading that is most like the passage, or the only one,
+ * like it or not, so a reading from another passage is flagged.
  */
 function quotedFor(text: string, citation: Citation, official: string, verseTag: boolean): QuotedText | null {
   if (!verseTag) return findQuotedText(text, citation);
+  const readings = headingReadings(text);
+  if (readings.length === 1) return readings[0]!;
   let best: { quote: QuotedText; score: number } | null = null;
-  for (const quote of headingReadings(text)) {
+  for (const quote of readings) {
     const score = similarity(quote.plain, official);
     if (score >= MIN_SAME_PASSAGE && (!best || score > best.score)) best = { quote, score };
   }

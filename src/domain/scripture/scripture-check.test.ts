@@ -157,9 +157,17 @@ test('verse_tag is checked against the main reading, under whatever heading it h
   assert.equal(edit.insert, '*Braćo moja, vjeru u Gospodina imajte.\nJer ako uđe u vaš zbor čovjek.*');
 });
 
-test('verse_tag with no reading like its passage quotes nothing', () => {
-  const [item] = check('---\nverse_tag: Jak 2,1-4\n---\n\n# Uvod\n\n*Nešto sasvim drugo.*\n');
+test('verse_tag with no reading like its passage, among several, quotes nothing', () => {
+  const [item] = check('---\nverse_tag: Jak 2,1-4\n---\n\n# Uvod\n\n*Nešto sasvim drugo.*\n\n# Molitva\n\n*Gospodine, pomozi nam.*\n');
   assert.equal(item.quote, null);
+});
+
+test("verse_tag over the day's only reading, from another passage, is flagged", () => {
+  const [item] = check('---\nverse_tag: Jak 2,1-4\n---\n\n# Čitanje\n\n*Na početku bijaše Riječ i Riječ bijaše u Boga.*\n');
+  assert.equal(item!.notation, 'official');
+  assert.equal(item!.quote?.otherPassage, true);
+  assert.equal(quoteEdit(item!), null);
+  assert.ok(needsAttention(item!));
 });
 
 const ROMANS = ok('Romans 8:35-39', 'Rim 8,35-39', ['Tko će nas rastaviti od ljubavi Kristove?', 'Ali u svemu tome nadmoćno pobjeđujemo.']);
