@@ -23,6 +23,9 @@ const PORT = Number(process.env.OPENAI_MOCK_PORT || 3199);
 export const STUB_TRANSLATION = 'AI STUB: preklad vygenerovany testom.';
 
 /** The chat's final answer once it has looked the passage up. */
+const STUB_ALTERNATIVE = 'Ce parcours commence aujourd’hui.';
+const STUB_GUIDED_ALTERNATIVE = 'Votre chemin commence aujourd’hui.';
+
 export const STUB_CHAT_ANSWER = 'AI STUB: the passage is shown below.';
 
 function chatReply(body) {
@@ -67,11 +70,12 @@ const server = createServer((req, res) => {
       res.end(JSON.stringify(chatReply(body)));
       return;
     }
-    res.end(
-      JSON.stringify({
-        choices: [{ message: { content: STUB_TRANSLATION } }],
-      }),
-    );
+    const messages = Array.isArray(body?.messages) ? body.messages : [];
+    const prompt = messages.find((message) => message?.role === 'user')?.content ?? '';
+    const content = prompt.includes('Selected source passage:')
+      ? prompt.includes('Reviewer guidance for this selection:') ? STUB_GUIDED_ALTERNATIVE : STUB_ALTERNATIVE
+      : STUB_TRANSLATION;
+    res.end(JSON.stringify({ choices: [{ message: { content } }] }));
   });
 });
 
