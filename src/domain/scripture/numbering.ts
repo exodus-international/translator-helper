@@ -34,7 +34,7 @@ const resolved = (r: Readable | undefined): r is Readable & { rendered: string }
   !!r && (r.status === 'ok' || r.status === 'partial') && !!r.rendered;
 
 /** The passage's text in the language of the quotation: the RSV-CE side, or the target's own. */
-export function sideText(passage: Readable, side: Numbering): string {
+function sideText(passage: Readable, side: Numbering): string {
   if (side === 'source') return passage.source?.text ?? '';
   return passage.verses?.length ? passage.verses.map((v) => v.text).join(' ') : (passage.text ?? '');
 }
