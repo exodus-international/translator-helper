@@ -133,7 +133,7 @@ const passages = new Cache<PassageResult>(async (keys) => {
     const answer = await resolvePassagesAction({
       refs,
       translation,
-      include: { rendered: true, text: true, verses: true, source: true },
+      include: { rendered: true, text: true, verses: true, source: true, native: true },
     });
     for (const r of answer.results) found.set(`${translation}${SEP}${r.ref}`, r);
     for (const ref of answer.deferred) deferred.push(`${translation}${SEP}${ref}`);

@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { ScriptureHost } from './scripture-context';
 import { resolvePassage } from './scripture-client';
-import { numberingNote, OfficialText, StatusBadge, WordDiff } from './scripture-parts';
+import { numberingNote, OfficialText, otherPassageNote, otherTagNote, StatusBadge, WordDiff } from './scripture-parts';
 
 // How each language opens and closes a quotation, for text written in beside an inline citation.
 const QUOTE_MARKS: Record<string, [string, string]> = {
@@ -74,6 +74,7 @@ export function ScriptureCard({ citation, doc, host, readOnly, pinned, onEdit, o
         citations: [citation],
         results: new Map([[citation.text, passage]]),
         sourceRendered: host.sourceRendered,
+        sourceTag: host.sourceReading,
       })[0] ?? null
     );
   }, [passage, host, doc, citation]);
@@ -128,7 +129,7 @@ export function ScriptureCard({ citation, doc, host, readOnly, pinned, onEdit, o
   const fixNotation = readOnly ? null : notationEdit(item);
   const fixQuote = readOnly ? null : quoteEdit(item);
   const insert =
-    !readOnly && !item.quote && item.verses.length && item.notation !== 'check-numbering'
+    !readOnly && !item.quote && item.verses.length && item.notation !== 'check-numbering' && item.notation !== 'other-tag'
       ? insertEdit(doc, citation, item.verses, host.language)
       : null;
   const source = passage.source;
@@ -151,6 +152,7 @@ export function ScriptureCard({ citation, doc, host, readOnly, pinned, onEdit, o
         {item.notation === 'check-numbering' && (
           <p className="text-xs text-warning">{numberingNote(item, host.languageName)}</p>
         )}
+        {item.notation === 'other-tag' && <p className="text-xs text-warning">{otherTagNote(item)}</p>}
         {item.officialText ? (
           <OfficialText text={item.officialText} />
         ) : (
@@ -163,7 +165,8 @@ export function ScriptureCard({ citation, doc, host, readOnly, pinned, onEdit, o
             ))}
           </ul>
         )}
-        {item.quote && !item.quote.matches && (
+        {item.quote?.otherPassage && <p className="text-xs text-warning">{otherPassageNote(item)}</p>}
+        {item.quote && !item.quote.matches && !item.quote.otherPassage && (
           <div className="flex flex-col gap-1 rounded-md bg-muted/50 p-2">
             <span className="text-[11px] font-medium text-muted-foreground">Your quotation against the official text</span>
             <WordDiff parts={item.quote.diff} />

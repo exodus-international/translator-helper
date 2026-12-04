@@ -456,3 +456,79 @@ He determines the number of the stars,*
   assert.ok(content.includes('*Ž 147,1-4 v1. <br>\nŽ 147,1-4 v2.*\n\n*Ž 147,1-4 v3. <br>\nŽ 147,1-4 v4.*\n\n---'));
   assert.ok(content.includes('*Iz 30,19-20.23 v1. Iz 30,19-20.23 v2.*\n\n*Iz 30,19-20.23 v3.*'));
 });
+
+// "Psalm 51:3-6" in a lectionary is RSV-CE's 51:1-4; the Bible reads it both ways.
+const PSALM_RSV = 'Have mercy on me, O God, according to thy steadfast love.';
+const PSALM_LATER = 'For I know my transgressions, and my sin is ever before me.';
+const PSALM_51: PassageResult = {
+  ref: 'Psalm 51:3-6',
+  status: 'ok',
+  rendered: 'Ps 51,5-8',
+  verses: [{ text: 'Grešan se rodih.' }],
+  source: { text: PSALM_LATER },
+  native: {
+    ref: 'Psalm 51:3-6',
+    status: 'ok',
+    rendered: 'Ps 51,3-6',
+    verses: [{ text: 'Smiluj mi se, Bože, po milosrđu svojem.' }],
+    source: { text: PSALM_RSV },
+  },
+};
+
+test('a lectionary psalm is read in the numbering its quoted text is', async () => {
+  const { lookup } = fromTable({ 'Psalm 51:3-6': PSALM_51 });
+  const source = `---\ntitle: T\nverse_tag: Psalm 51:3-6\n---\n\n# A Reading from the Book of Psalms\n\n*${PSALM_RSV}*\n`;
+  const scripture = await prepareScripture(source, 'hr', lookup);
+  const { content, notices } = scripture.restore(scripture.content);
+  assert.match(content, /verse_tag: Ps 51,3-6/);
+  assert.match(content, /Smiluj mi se/);
+  assert.deepEqual(notices, []);
+});
+
+test('with nothing quoted, a citation the two numberings read apart is RSV-CE, with a notice', async () => {
+  const { lookup } = fromTable({ 'Psalm 51:3-6': PSALM_51 });
+  const scripture = await prepareScripture('As Psalm 51:3-6 says.\n', 'hr', lookup);
+  const { content, notices } = scripture.restore(scripture.content);
+  assert.equal(content, 'As Ps 51,5-8 says.\n');
+  assert.equal(notices.length, 1);
+  assert.match(notices[0]!, /Psalm 51:3-6: with RSV-CE numbering this is Ps 51,5-8, but the Bible's own numbering makes it Ps 51,3-6/);
+});
+
+test('readings the model moves out of order go back where the source has them, with a notice', async () => {
+  const source = [
+    '<span style="display:block;color:#CC0000;">**FIRST READING**</span><br>',
+    '<span style="display:block;color:#CC0000;">Isaiah 40:1</span>',
+    '',
+    '*Comfort, comfort my people, says your God.*',
+    '',
+    '<span style="display:block;color:#CC0000;">**GOSPEL**</span><br>',
+    '<span style="display:block;color:#CC0000;">Mark 1:3</span>',
+    '',
+    '*Prepare the way of the Lord, make his paths straight.*',
+    '',
+  ].join('\n');
+  const { lookup } = fromTable({
+    'Isaiah 40:1': {
+      ref: 'Isaiah 40:1',
+      status: 'ok',
+      rendered: 'Iz 40,1',
+      verses: [{ text: 'Tješite, tješite moj narod.' }],
+      source: { text: 'Comfort, comfort my people, says your God.' },
+    },
+    'Mark 1:3': {
+      ref: 'Mark 1:3',
+      status: 'ok',
+      rendered: 'Mk 1,3',
+      verses: [{ text: 'Pripravite put Gospodnji.' }],
+      source: { text: 'Prepare the way of the Lord, make his paths straight.' },
+    },
+  });
+  const scripture = await prepareScripture(source, 'hr', lookup);
+  const [first, second] = scripture.content.match(/^\{\{bible:\d+\}\}$/gm) ?? [];
+  assert.ok(first && second);
+  const swapped = scripture.content.replace(first, '@@').replace(second, first).replace('@@', second);
+  const { content, notices } = scripture.restore(swapped);
+  assert.ok(content.indexOf('Tješite') < content.indexOf('GOSPEL'));
+  assert.ok(content.indexOf('Pripravite') > content.indexOf('GOSPEL'));
+  assert.match(notices.join('\n'), /moved the readings out of order/);
+});

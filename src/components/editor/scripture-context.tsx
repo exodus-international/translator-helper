@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { BibleTranslationDto } from '@/domain/bible/bible.service';
 import type { PassageResult } from '@/domain/bible/bible.types';
 import { citationKey, findCitations, isVerseTag, untaggedReading } from '@/domain/scripture/citations';
+import { sourcePassage } from '@/domain/scripture/numbering';
 import { isResolved } from '@/domain/scripture/scripture-check';
 import { bibleForLanguage, identifyReading, resolvePassage, resolvePassages } from './scripture-client';
 
@@ -122,6 +123,11 @@ export function ScriptureProvider({
       const passages = await resolvePassages(refs, bible.code);
       // A ref the Bible did not answer (an expired session, say) is counted, so the check can say it is incomplete.
       let unchecked = refs.filter((ref) => !passages.has(ref)).length;
+      // A citation the two numberings read apart is the passage its English quotation is.
+      for (const citation of citations) {
+        const passage = sourcePassage(sourceContent, citation, passages.get(citation.text));
+        if (passage) passages.set(citation.text, passage);
+      }
       let reading = tag ? (passages.get(tag.text) ?? null) : null;
       if (untagged) {
         // A day with no verse_tag: its reading is found by its text, as the AI translation does.
@@ -147,7 +153,10 @@ export function ScriptureProvider({
   const sourceRendered = useMemo(() => {
     const out = new Map<string, PassageResult>();
     for (const result of sourcePassages.values()) {
-      if (isResolved(result)) out.set(citationKey(result.rendered), result);
+      if (!isResolved(result)) continue;
+      out.set(citationKey(result.rendered), result);
+      // A translation's `verse_tag` may write the passage its own way ("Matúš 4,18-22").
+      if (result.tag) out.set(citationKey(result.tag), result);
     }
     return out;
   }, [sourcePassages]);
