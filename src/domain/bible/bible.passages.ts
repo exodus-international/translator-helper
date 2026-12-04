@@ -331,7 +331,9 @@ function expand(
         const key = c * 10000 + v;
         if (seen.has(key)) continue;
         seen.add(key);
-        const startPart = c === r.fromChapter && v === r.fromVerse ? r.fromPart : undefined;
+        // A part cited alone ("49b") starts the verse as well as ending it, so no range runs into it.
+        const alone = r.fromChapter === r.toChapter && r.fromVerse === r.toVerse;
+        const startPart = c === r.fromChapter && v === r.fromVerse ? (r.fromPart ?? (alone ? r.toPart : undefined)) : undefined;
         const endPart = c === r.toChapter && v === r.toVerse ? r.toPart : undefined;
         out.addresses.push({ chapter: c, verse: v, ...(startPart && { startPart }), ...(endPart && { endPart }) });
       }

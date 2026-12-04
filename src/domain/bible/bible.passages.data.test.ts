@@ -182,6 +182,11 @@ describe('resolvePassage (bible-api data)', { skip }, async () => {
       ],
     )
   })
+  test('a part of a verse cited alone stays apart from the verses before it', async () => {
+    assert.equal((await resolve('Luke 1:46-48, 49b', hr)).rendered, 'Lk 1,46-48.49b')
+    assert.equal((await resolve('Luke 1:80; 2:1b', hr)).rendered, 'Lk 1,80; 2,1b')
+  })
+
   test('refuses a passage longer than a citation', async () => {
     const r = await resolve('Ps 1-150', t('sar-hr'))
     assert.equal(r.status, 'out_of_range')
