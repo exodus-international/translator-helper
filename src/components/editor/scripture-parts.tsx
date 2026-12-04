@@ -109,7 +109,8 @@ export function otherTagNote(item: CheckItem) {
   return `The source\u2019s verse_tag is ${item.rendered}, and this one names other verses. Check which reading the day has before changing it.`;
 }
 
-/** Why a target-notation citation is left alone. */
+/** Why a citation whose numbering is uncertain is left alone. */
 export function numberingNote(item: CheckItem, languageName: string | null) {
-  return `This is written in ${languageName ?? 'the target'} notation. Read with RSV-CE numbering it is ${item.rendered}, so check which numbering it uses before changing it.`;
+  const written = item.citation.notation === 'english' ? '' : `This is written in ${languageName ?? 'the target'} notation. `;
+  return `${written}Read with RSV-CE numbering it is ${item.rendered}, so check which numbering it uses before changing it.`;
 }

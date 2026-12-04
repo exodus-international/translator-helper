@@ -137,12 +137,13 @@ function againstSourceTag(written: string, own: PassageResult | undefined, tag: 
  * RSV-CE's, as English citations are by convention, and a note names the other.
  */
 function chooseOwn(text: string, citation: Citation, verseTag: boolean, own: PassageResult | undefined) {
-  if (!own?.native) return { passage: own, notes: [] };
+  if (!own?.native) return { passage: own, notes: [], ambiguous: false };
   const choice = choosePassage(own, quotedScore(text, citation, verseTag), 'target', 'source');
-  if (!choice.ambiguous) return { passage: choice.passage, notes: [] };
+  if (!choice.ambiguous) return { passage: choice.passage, notes: [], ambiguous: false };
   return {
     passage: own,
     notes: isResolved(choice.other) ? [`In the Bible's own numbering it is ${choice.other.rendered}.`] : [],
+    ambiguous: true,
   };
 }
 
@@ -156,7 +157,7 @@ export function buildCheckItems({ text, citations, results, sourceRendered, sour
 
     const key = citationKey(citation.text);
     const verseTag = isVerseTag(text, citation);
-    const { passage: own, notes: numbering } = chooseOwn(text, citation, verseTag, results.get(citation.text));
+    const { passage: own, notes: numbering, ambiguous } = chooseOwn(text, citation, verseTag, results.get(citation.text));
     const tag = verseTag && isResolved(sourceTag ?? undefined) ? sourceTag! : undefined;
     const versus = tag ? againstSourceTag(citation.text, own, tag) : null;
     const fromSource = versus ? tag : citation.notation === 'target' ? sourceRendered?.get(key) : undefined;
@@ -169,6 +170,8 @@ export function buildCheckItems({ text, citations, results, sourceRendered, sour
     if (versus === 'other') notation = 'other-tag';
     else if (!isResolved(passage)) notation = 'unresolved';
     else if (citationKey(rendered!) === key) notation = 'official';
+    // Two readings and nothing quoted to say which: a person chooses, whatever the notation.
+    else if (ambiguous && !fromSource) notation = 'check-numbering';
     // The source's passage, written as a citation where a tag was wanted or the reverse.
     else if (fromSource || citation.notation === 'english' || sameNumbers(citation.text, rendered)) notation = 'fixable';
     else notation = 'check-numbering';

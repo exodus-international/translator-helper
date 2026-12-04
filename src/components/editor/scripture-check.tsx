@@ -203,7 +203,9 @@ function CheckRow({
       )}
 
       {item.notation === 'check-numbering' && (
-        <p className="pl-3.5 text-[11px] leading-relaxed text-muted-foreground">{numberingNote(item, languageName)}</p>
+        <p className="pl-3.5 text-[11px] leading-relaxed text-muted-foreground">
+          {[numberingNote(item, languageName), ...item.notes].join(' ')}
+        </p>
       )}
 
       {item.notation === 'other-tag' && (

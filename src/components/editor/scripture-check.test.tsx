@@ -197,3 +197,18 @@ test('a reading that is another passage is flagged, with no official text to put
   assert.match(row!.textContent ?? '', /not Rim 8,28 \(\d+% match\)/);
   assert.equal(within(row!).queryByRole('button', { name: 'Use official text' }), null);
 });
+
+test('an English citation the two numberings read apart is left for a person, its other reading shown', () => {
+  const rsv = ok('Psalm 51:3-6', 'Ps 51,5-8', ['Grešan se rodih.']);
+  const results = new Map([
+    ['Psalm 51:3-6', { ...rsv, native: ok('Psalm 51:3-6', 'Ps 51,3-6', ['Smiluj mi se, Bože.']) }],
+    ['John 3:16', RESULTS.get('John 3:16')!],
+  ]);
+  const text = 'Vidi Psalm 51:3-6 i John 3:16.';
+  renderCheck({ items: buildCheckItems({ text, citations: findCitations(text), results }) });
+
+  const [row] = within(screen.getByRole('list', { name: 'Citations' })).getAllByRole('listitem');
+  assert.match(row!.textContent ?? '', /Check the numbering/);
+  assert.match(row!.textContent ?? '', /RSV-CE numbering it is Ps 51,5-8.*own numbering it is Ps 51,3-6/);
+  assert.equal(screen.queryByRole('button', { name: /Fix all notations/ }), null);
+});
