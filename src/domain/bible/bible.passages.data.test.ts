@@ -248,4 +248,12 @@ describe('resolvePassage (bible-api data)', { skip }, async () => {
     await resolvePassage(mainOnly.spy, 'Ps 51:3-6', t('sar-hr'), DEFAULT_INCLUDE, new VerseBudget(cost))
     assert.equal(reads(), mainOnly.reads())
   })
+
+  test('a chapter only the target numbering has is charged before it is read', async () => {
+    const { spy, reads } = counting()
+    const budget = new VerseBudget(0)
+    await resolvePassage(spy, 'Joel 4', t('sar-hr'), NATIVE, budget)
+    assert.equal(budget.refused, true)
+    assert.equal(reads(), 0)
+  })
 })

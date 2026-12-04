@@ -136,7 +136,7 @@ async function read(
         const book = index.findBook(target, usfm);
         if (!book) throw new Miss('book_not_in_translation', `${target.code} does not contain ${usfm}.`);
         // Charged before any chapter is read, from what the ranges name; what they turn out to hold is charged after.
-        const expected = expectedVerses(index.sourceVerses.get(usfm), p.ranges, book.chapterCount);
+        const expected = expectedVerses(index.sourceVerses.get(usfm), p.ranges, book.chapterCount, book.chapterVerseCounts);
         if (length + expected > MAX_VERSES_PER_REF) throw tooLong();
         budget.take(expected * (withSource ? 2 : 1));
         const loaded = await chaptersOf(index, book.id, book.chapterCount, p.ranges, chapters);
@@ -191,14 +191,20 @@ const MAX_CHAPTERS_PER_REF = 30;
 /**
  * How many verses the ranges name, before the target's chapters are read:
  * verse numbers where given, and RSV-CE's count for a whole chapter or the
- * rest of one. The target's numbering may differ by a verse or two.
+ * rest of one (the target's, for a chapter RSV-CE lacks). The target's
+ * numbering may differ by a verse or two.
  */
-function expectedVerses(source: Map<number, number[]> | undefined, ranges: VerseRange[], chapterCount: number): number {
+function expectedVerses(
+  source: Map<number, number[]> | undefined,
+  ranges: VerseRange[],
+  chapterCount: number,
+  targetCounts: number[],
+): number {
   let n = 0;
   for (const r of ranges) {
     const last = Math.min(r.toChapter, chapterCount, r.fromChapter + MAX_CHAPTERS_PER_REF);
     for (let c = r.fromChapter; c <= last; c++) {
-      const count = source?.get(c)?.length ?? 0;
+      const count = source?.get(c)?.length ?? targetCounts[c - 1] ?? 0;
       const from = c === r.fromChapter && r.fromVerse !== null ? r.fromVerse : 1;
       const to = c === r.toChapter && r.toVerse !== null ? r.toVerse : count;
       n += Math.max(0, to - from + 1);
