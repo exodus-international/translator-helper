@@ -1,5 +1,5 @@
-import { parseReference, type VerseRange } from './lib/reference';
-import { referenceFormat, renderReference, type Segment } from './lib/render';
+import { parseReference, type ParsedPassage, type VerseRange } from './lib/reference';
+import { referenceFormat, renderReference, tagStyle, type Segment } from './lib/render';
 import { mapVerse, type Address } from './lib/versification';
 import type { BibleIndex, IndexTranslation, VerseRow } from './bible.index';
 import {
@@ -52,6 +52,8 @@ interface Passage {
   book: string;
   verses: VerseDto[];
   rendered: string;
+  /** As a `verse_tag` writes it, where the language writes tags its own way ("Matúš 4,18-22"). */
+  tag: string;
   notes: string[];
   /** Notes that explain the result without anything requested missing. */
   remarks: string[];
@@ -66,7 +68,8 @@ export async function resolvePassage(
   ref: string,
   target: IndexTranslation,
   include: Include = DEFAULT_INCLUDE,
-  budget: VerseBudget = new VerseBudget(MAX_VERSES_PER_REF),
+  // One reference may be read twice (RSV-CE and the target's own numbering), each with its source side.
+  budget: VerseBudget = new VerseBudget(MAX_VERSES_PER_REF * 4),
 ): Promise<PassageResult> {
   const source = index.source;
   if (!source) return { ref, status: 'unknown_language', notes: ['No source Bible (RSV-CE) has been imported.'] };
@@ -75,6 +78,34 @@ export async function resolvePassage(
   });
   if (!parsed) return { ref, status: 'unparseable', translation: target.code, notes: ['Not a Bible reference.'] };
 
+  const main = await read(index, ref, parsed, target, include, budget, 'source');
+  if (!include.native || target.id === source.id || main.result.status === 'unknown_book' || budget.refused) {
+    return main.result;
+  }
+  const own = await read(index, ref, parsed, target, include, budget, 'target');
+  const resolved = (r: PassageResult) => r.status === 'ok' || r.status === 'partial';
+  if (!resolved(own.result) || (resolved(main.result) && own.ids === main.ids)) return main.result;
+  return { ...main.result, native: own.result };
+}
+
+/**
+ * Reads the parsed reference in the target. `source` numbering is RSV-CE's,
+ * mapped onto the target's through its declared versification; `target`
+ * numbering takes the numbers as the target Bible prints them, as a lectionary
+ * in that numbering does ("Ps 51,3-6" for the verses RSV-CE numbers 51:1-4),
+ * and finds the RSV-CE side by mapping back.
+ */
+async function read(
+  index: BibleIndex,
+  ref: string,
+  parsed: ParsedPassage[],
+  target: IndexTranslation,
+  include: Include,
+  budget: VerseBudget,
+  numbering: 'source' | 'target',
+): Promise<{ result: PassageResult; ids: string }> {
+  const source = index.source!;
+  const withSource = include.source && target.id !== source.id;
   const passages: Passage[] = [];
   const sources: Passage[] = [];
   let firstBook: string | undefined;
@@ -84,24 +115,40 @@ export async function resolvePassage(
       const usfm = index.resolveBook(p.book, target);
       if (!usfm) throw new Miss('unknown_book', `Unrecognised book '${p.book}'.`);
       firstBook ??= usfm;
-      const addresses = expand(index, source, usfm, p.ranges);
-      length += addresses.addresses.length;
-      if (length > MAX_VERSES_PER_REF) {
-        throw new Miss('out_of_range', `The passage covers more than ${MAX_VERSES_PER_REF} verses; cite a shorter one.`);
+      if (numbering === 'source') {
+        const addresses = expand(index.sourceVerses.get(usfm), source, usfm, p.ranges);
+        length += addresses.addresses.length;
+        if (length > MAX_VERSES_PER_REF) throw tooLong();
+        budget.take(addresses.addresses.length * (withSource ? 2 : 1));
+        passages.push(await fetchPassage(index, usfm, addresses, target));
+        if (withSource) sources.push(await fetchPassage(index, usfm, addresses, source));
+      } else {
+        const book = index.findBook(target, usfm);
+        if (!book) throw new Miss('book_not_in_translation', `${target.code} does not contain ${usfm}.`);
+        const loaded = await chaptersOf(index, book.id, book.chapterCount, p.ranges);
+        const numbers = new Map([...loaded].map(([c, rows]) => [c, [...rows.keys()]]));
+        const addresses = expand(numbers, target, usfm, p.ranges);
+        length += addresses.addresses.length;
+        if (length > MAX_VERSES_PER_REF) throw tooLong();
+        budget.take(addresses.addresses.length * (withSource ? 2 : 1));
+        const passage = await fetchPassage(index, usfm, addresses, target, { own: true, loaded });
+        passages.push(passage);
+        if (withSource) {
+          const back = sourceAddresses(index, usfm, target, passage.verses);
+          if (back) sources.push(await fetchPassage(index, usfm, back, source));
+        }
       }
-      budget.take(addresses.addresses.length * (include.source && target.id !== source.id ? 2 : 1));
-      passages.push(await fetchPassage(index, usfm, addresses, target));
-      if (include.source && target.id !== source.id) sources.push(await fetchPassage(index, usfm, addresses, source));
     }
   } catch (err) {
     if (!(err instanceof Miss)) throw err;
-    return {
+    const result: PassageResult = {
       ref,
       status: err.status,
       translation: target.code,
       ...(firstBook && { book: firstBook }),
       notes: err.note ? [err.note] : [],
     };
+    return { result, ids: '' };
   }
 
   const notes = passages.flatMap((p) => p.notes);
@@ -114,9 +161,66 @@ export async function resolvePassage(
   };
   Object.assign(result, view(passages, target, include));
   if (include.source) {
-    result.source = target.id === source.id ? view(passages, target, include) : view(sources, source, include);
+    // Read in the target's numbering, a passage with no RSV-CE counterpart (an unmapped chapter) has no source side.
+    if (target.id === source.id) result.source = view(passages, target, include);
+    else if (sources.length) result.source = view(sources, source, include);
   }
-  return result;
+  return { result, ids: passages.flatMap((p) => p.verses.map((v) => v.id)).join(' ') };
+}
+
+const tooLong = () =>
+  new Miss('out_of_range', `The passage covers more than ${MAX_VERSES_PER_REF} verses; cite a shorter one.`);
+
+/** Most chapters one reference may read in the target's own numbering ("Gen 1-3"). */
+const MAX_CHAPTERS_PER_REF = 30;
+
+/** The target chapters the ranges cover, as the target prints them. */
+async function chaptersOf(
+  index: BibleIndex,
+  bookId: string,
+  chapterCount: number,
+  ranges: VerseRange[],
+): Promise<Map<number, Map<number, VerseRow>>> {
+  const wanted = new Set<number>();
+  for (const r of ranges) {
+    for (let c = r.fromChapter; c <= Math.min(r.toChapter, chapterCount); c++) {
+      wanted.add(c);
+      if (wanted.size > MAX_CHAPTERS_PER_REF) throw tooLong();
+    }
+  }
+  const out = new Map<number, Map<number, VerseRow>>();
+  for (const c of [...wanted].sort((a, b) => a - b)) {
+    const rows = await index.chapterText(bookId, c);
+    if (rows.size) out.set(c, rows);
+  }
+  return out;
+}
+
+/**
+ * The RSV-CE verses that map onto the target's: the source side of a passage
+ * read in the target's numbering. Null when there are none, as in a chapter
+ * whose numbering has no mapping.
+ */
+function sourceAddresses(
+  index: BibleIndex,
+  usfm: string,
+  target: IndexTranslation,
+  verses: VerseDto[],
+): SourceAddresses | null {
+  if (!index.isDeclared(target, usfm)) return null;
+  const rows = index.mappingRows(target, usfm);
+  const wanted = new Set<number>();
+  for (const v of verses) for (let n = v.verse; n <= (v.verse_end ?? v.verse); n++) wanted.add(v.chapter * 10000 + n);
+  const chapters = new Set(verses.map((v) => v.chapter));
+  for (const r of rows) if (chapters.has(r.dstChapter)) chapters.add(r.srcChapter);
+  const out: SourceAddresses = { addresses: [], wholeChapters: new Set(), notes: [] };
+  for (const c of [...chapters].sort((a, b) => a - b)) {
+    for (const v of index.sourceVerses.get(usfm)?.get(c) ?? []) {
+      const m = mapVerse(rows, c, v);
+      if (m && wanted.has(m.chapter * 10000 + m.verse)) out.addresses.push({ chapter: c, verse: v });
+    }
+  }
+  return out.addresses.length ? out : null;
 }
 
 /** Checks a reference against the source only: no target, no text. */
@@ -126,7 +230,7 @@ export async function validateReference(
   budget?: VerseBudget,
 ): Promise<ReferenceCheck> {
   if (!index.source) return { ref, status: 'unknown_language', notes: ['No source Bible (RSV-CE) has been imported.'] };
-  const r = await resolvePassage(index, ref, index.source, { text: false, verses: false, rendered: true, source: false }, budget);
+  const r = await resolvePassage(index, ref, index.source, { text: false, verses: false, rendered: true, source: false, native: false }, budget);
   return {
     ref,
     status: r.status,
@@ -138,8 +242,11 @@ export async function validateReference(
 
 function view(passages: Passage[], tr: IndexTranslation, include: Include) {
   const verses = passages.flatMap((p) => p.verses);
+  const rendered = passages.map((p) => p.rendered).join(referenceFormat(tr.language).segmentSep);
+  const tag = passages.map((p) => p.tag).join(tagStyle(tr.language).format.segmentSep);
   return {
-    ...(include.rendered && { rendered: passages.map((p) => p.rendered).join(referenceFormat(tr.language).segmentSep) }),
+    ...(include.rendered && { rendered }),
+    ...(include.rendered && tag !== rendered && { tag }),
     ...(include.text && { text: verses.map((v) => v.text).join(' ') }),
     ...(include.verses && { verses }),
   };
@@ -147,17 +254,24 @@ function view(passages: Passage[], tr: IndexTranslation, include: Include) {
 
 // ---------------------------------------------------------------------------
 
+/** A verse a reference cites, with the part of it cited at either end of a range ("27a"). */
+type Cited = Address & { startPart?: string; endPart?: string };
+
 interface SourceAddresses {
-  addresses: Address[];
+  addresses: Cited[];
   /** Source chapters requested without verses ("Ps 23"). */
   wholeChapters: Set<number>;
   notes: string[];
 }
 
-/** Expands parsed ranges into the source verses they cover. */
-function expand(index: BibleIndex, source: IndexTranslation, usfm: string, ranges: VerseRange[]): SourceAddresses {
-  const chapters = index.sourceVerses.get(usfm);
-  if (!chapters) throw new Miss('out_of_range', `${usfm} is not in ${source.code}.`);
+/** Expands parsed ranges into the verses they cover, given a translation's verse numbers. */
+function expand(
+  chapters: Map<number, number[]> | undefined,
+  tr: IndexTranslation,
+  usfm: string,
+  ranges: VerseRange[],
+): SourceAddresses {
+  if (!chapters?.size) throw new Miss('out_of_range', `${usfm} is not in ${tr.code}.`);
   const lastChapter = Math.max(...chapters.keys());
   const seen = new Set<number>();
   const out: SourceAddresses = { addresses: [], wholeChapters: new Set(), notes: [] };
@@ -165,23 +279,26 @@ function expand(index: BibleIndex, source: IndexTranslation, usfm: string, range
   for (const r of ranges) {
     for (let c = r.fromChapter; c <= r.toChapter; c++) {
       if (c > lastChapter) {
-        out.notes.push(`${usfm} ${c === r.toChapter ? c : `${c}-${r.toChapter}`} is not in ${source.code}.`);
+        out.notes.push(`${usfm} ${c === r.toChapter ? c : `${c}-${r.toChapter}`} is not in ${tr.code}.`);
         break;
       }
       const verses = chapters.get(c) ?? [];
       const from = c === r.fromChapter ? (r.fromVerse ?? 1) : 1;
       const to = c === r.toChapter ? (r.toVerse ?? Infinity) : Infinity;
-      if (from === 1 && to === Infinity) out.wholeChapters.add(c);
+      // "Gen 1-2" cites whole chapters; "Gen 1:1-2:3" cites verses, chapter 1 among them.
+      if (r.fromVerse === null && r.toVerse === null) out.wholeChapters.add(c);
       const present = verses.filter((v) => v >= from && v <= to);
       if (to !== Infinity) {
         const missing = rangesOf(numbersBetween(from, Math.min(to, from + 500)).filter((v) => !verses.includes(v)));
-        if (missing.length) out.notes.push(`${usfm} ${c}:${missing.map(formatRun).join(',')} is not in ${source.code}.`);
+        if (missing.length) out.notes.push(`${usfm} ${c}:${missing.map(formatRun).join(',')} is not in ${tr.code}.`);
       }
       for (const v of present) {
         const key = c * 10000 + v;
         if (seen.has(key)) continue;
         seen.add(key);
-        out.addresses.push({ chapter: c, verse: v });
+        const startPart = c === r.fromChapter && v === r.fromVerse ? r.fromPart : undefined;
+        const endPart = c === r.toChapter && v === r.toVerse ? r.toPart : undefined;
+        out.addresses.push({ chapter: c, verse: v, ...(startPart && { startPart }), ...(endPart && { endPart }) });
       }
     }
   }
@@ -190,25 +307,31 @@ function expand(index: BibleIndex, source: IndexTranslation, usfm: string, range
   return out;
 }
 
+/**
+ * The target's verses for the addresses. `own`: the addresses are already in
+ * the target's numbering (no versification needed); `loaded` holds chapters
+ * already read.
+ */
 async function fetchPassage(
   index: BibleIndex,
   usfm: string,
   src: SourceAddresses,
   tr: IndexTranslation,
+  { own = false, loaded }: { own?: boolean; loaded?: Map<number, Map<number, VerseRow>> } = {},
 ): Promise<Passage> {
   const source = index.source!;
   const book = index.findBook(tr, usfm);
   if (!book) throw new Miss('book_not_in_translation', `${tr.code} does not contain ${usfm}.`);
-  if (!index.isDeclared(tr, usfm)) {
+  if (!own && !index.isDeclared(tr, usfm)) {
     throw new Miss('versification_unmapped', `No versification has been declared for ${usfm} in ${tr.code}.`);
   }
 
-  const rows = tr.id === source.id ? [] : index.mappingRows(tr, usfm);
+  const rows = own || tr.id === source.id ? [] : index.mappingRows(tr, usfm);
   const unmapped = new Set<number>();
-  const mapped: Array<Address & { whole: boolean }> = [];
+  const mapped: Array<Cited & { whole: boolean }> = [];
   for (const a of src.addresses) {
     const m = mapVerse(rows, a.chapter, a.verse);
-    if (m) mapped.push({ ...m, whole: src.wholeChapters.has(a.chapter) });
+    if (m) mapped.push({ ...a, ...m, whole: src.wholeChapters.has(a.chapter) });
     else unmapped.add(a.chapter);
   }
   if (unmapped.size) {
@@ -219,12 +342,15 @@ async function fetchPassage(
   }
 
   const chapters = new Map<number, Map<number, VerseRow>>();
-  for (const c of new Set(mapped.map((a) => a.chapter))) chapters.set(c, await index.chapterText(book.id, c));
+  for (const c of new Set(mapped.map((a) => a.chapter))) {
+    chapters.set(c, loaded?.get(c) ?? (await index.chapterText(book.id, c)));
+  }
 
   const verses: VerseDto[] = [];
   const missing: Address[] = [];
   const merged: VerseDto[] = [];
   const seen = new Set<number>();
+  const parts: Parts = new Map();
   for (const a of mapped) {
     const key = a.chapter * 10000 + a.verse;
     if (seen.has(key)) continue;
@@ -237,6 +363,8 @@ async function fetchPassage(
     const last = verses[verses.length - 1];
     if (last && last.chapter === a.chapter && last.verse === row.verse) continue; // rest of a merged row
     const dto: VerseDto = { id: `${usfm}.${a.chapter}.${row.verse}`, chapter: a.chapter, verse: row.verse, text: row.text };
+    // A part of a verse ("27a") is kept only where the target prints the verse on its own.
+    if ((a.startPart || a.endPart) && !row.verse_end) parts.set(key, { start: a.startPart, end: a.endPart });
     if (row.verse_end) {
       dto.id += `-${row.verse_end}`;
       dto.verse_end = row.verse_end;
@@ -270,23 +398,37 @@ async function fetchPassage(
   if (uncovered.length) {
     remarks.push(`${tr.code} ${usfm} ${formatAddresses(uncovered)} has no counterpart in ${source.code} and is not included.`);
   }
+  const cited = segments(verses, chapters, whole, parts);
+  const singleChapter = index.sourceVerses.get(usfm)?.size === 1;
+  const tag = tagStyle(tr.language);
   return {
     book: usfm,
     verses,
-    rendered: renderReference(
-      book.abbreviation,
-      segments(verses, chapters, whole),
-      referenceFormat(tr.language),
-      index.sourceVerses.get(usfm)?.size === 1,
-    ),
+    rendered: renderReference(book.abbreviation, cited, referenceFormat(tr.language), singleChapter),
+    tag: renderReference(tag.names[usfm] ?? book.abbreviation, cited, tag.format, singleChapter),
     notes,
     remarks,
   };
 }
 
-/** Groups verses into citation segments; a gap made only of verses the chapter lacks does not split a range. */
-function segments(verses: VerseDto[], chapters: Map<number, Map<number, VerseRow>>, whole: Set<number>): Segment[] {
+/** The parts of verses cited ("27a"), by `chapter * 10000 + verse`. */
+type Parts = Map<number, { start?: string; end?: string }>;
+
+/**
+ * Groups verses into citation segments; a gap made only of verses the chapter
+ * lacks does not split a range, and a part of a verse ends or starts one. A
+ * run from the end of one chapter into the start of the next is one range
+ * ("9,35-10,1"), as lectionaries cite it.
+ */
+function segments(
+  verses: VerseDto[],
+  chapters: Map<number, Map<number, VerseRow>>,
+  whole: Set<number>,
+  parts: Parts = new Map(),
+): Segment[] {
   const out: Segment[] = [];
+  // The chapter a segment has reached: its own, or the one its last range ran into.
+  const reached = (s: Segment) => s.ranges.reduce((c, r) => r.toChapter ?? c, s.chapter);
   for (const v of verses) {
     let seg = out[out.length - 1];
     if (whole.has(v.chapter)) {
@@ -295,15 +437,32 @@ function segments(verses: VerseDto[], chapters: Map<number, Map<number, VerseRow
       else out.push({ chapter: v.chapter, ranges: [] });
       continue;
     }
-    if (!seg || seg.chapter !== v.chapter || seg.ranges.length === 0) {
+    const existing = chapters.get(v.chapter)!;
+    const to = v.verse_end ?? v.verse;
+    const part = parts.get(v.chapter * 10000 + v.verse);
+    if (seg && seg.ranges.length > 0 && reached(seg) === v.chapter - 1) {
+      // "9,35-10,1": a run to the end of a chapter that goes on from the start of the next.
+      const last = seg.ranges[seg.ranges.length - 1]!;
+      const ended = [...(chapters.get(v.chapter - 1)?.keys() ?? [])].every((n) => n <= last.to);
+      const started = [...existing.keys()].every((n) => n >= v.verse);
+      if (ended && started && !last.toPart && !part?.start) {
+        last.toChapter = v.chapter;
+        last.to = to;
+        if (part?.end) last.toPart = part.end;
+        continue;
+      }
+    }
+    if (!seg || reached(seg) !== v.chapter || seg.ranges.length === 0) {
       seg = { chapter: v.chapter, ranges: [] };
       out.push(seg);
     }
     const last = seg.ranges[seg.ranges.length - 1];
-    const existing = chapters.get(v.chapter)!;
-    const to = v.verse_end ?? v.verse;
-    if (last && numbersBetween(last.to + 1, v.verse - 1).every((n) => !existing.has(n))) last.to = to;
-    else seg.ranges.push({ from: v.verse, to });
+    if (last && !last.toPart && !part?.start && numbersBetween(last.to + 1, v.verse - 1).every((n) => !existing.has(n))) {
+      last.to = to;
+      if (part?.end) last.toPart = part.end;
+    } else {
+      seg.ranges.push({ from: v.verse, to, ...(part?.start && { fromPart: part.start }), ...(part?.end && { toPart: part.end }) });
+    }
   }
   return out;
 }

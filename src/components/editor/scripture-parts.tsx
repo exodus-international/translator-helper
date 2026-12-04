@@ -68,6 +68,7 @@ export function StatusBadge({ status }: { status: PassageStatus }) {
 export function itemVerdict(item: CheckItem): { tone: 'ok' | 'warn' | 'bad'; text: string } {
   if (item.notation === 'unresolved') return { tone: 'bad', text: STATUS_LABEL[item.status] };
   if (item.notation === 'check-numbering') return { tone: 'warn', text: 'Check the numbering' };
+  if (item.notation === 'other-tag') return { tone: 'warn', text: 'Not the source\u2019s reading' };
   if (item.notation === 'missing-tag') {
     const differs = item.quote && !item.quote.matches;
     return {
@@ -75,10 +76,13 @@ export function itemVerdict(item: CheckItem): { tone: 'ok' | 'warn' | 'bad'; tex
       text: differs ? `Empty; reading differs (${Math.round(item.quote!.similarity * 100)}% match)` : 'Empty',
     };
   }
+  if (item.quote?.otherPassage) return { tone: 'warn', text: 'Quoted text is another passage' };
   if (item.quote && !item.quote.matches) {
     return { tone: 'warn', text: `Quote differs (${Math.round(item.quote.similarity * 100)}% match)` };
   }
-  if (item.notation === 'fixable') return { tone: 'warn', text: 'English notation' };
+  if (item.notation === 'fixable') {
+    return { tone: 'warn', text: item.citation.notation === 'english' ? 'English notation' : 'Written differently' };
+  }
   if (item.quote?.matches) return { tone: 'ok', text: 'Official text' };
   return { tone: 'ok', text: item.status === 'partial' ? STATUS_LABEL.partial : 'Official notation' };
 }
@@ -94,6 +98,16 @@ export const TONE_DOT = {
   warn: 'bg-warning',
   bad: 'bg-destructive',
 } as const;
+
+/** Why a quotation unlike its citation's passage is not replaced. */
+export function otherPassageNote(item: CheckItem) {
+  return `The text here is not ${item.rendered ?? item.citation.text} (${Math.round((item.quote?.similarity ?? 0) * 100)}% match), so it is not replaced: the citation or the text may be wrong.`;
+}
+
+/** Why a `verse_tag` unlike the source's is left for a person. */
+export function otherTagNote(item: CheckItem) {
+  return `The source\u2019s verse_tag is ${item.rendered}, and this one names other verses. Check which reading the day has before changing it.`;
+}
 
 /** Why a target-notation citation is left alone. */
 export function numberingNote(item: CheckItem, languageName: string | null) {

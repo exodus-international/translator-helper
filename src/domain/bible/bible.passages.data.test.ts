@@ -50,7 +50,29 @@ describe('resolvePassage (bible-api data)', { skip }, async () => {
 
   test('ok: a verse list renders with the language list separator', async () => {
     assert.equal((await resolve('Dan 13:1-9, 15-18', de)).rendered, 'Dan 13,1-9.15-18')
-    assert.equal((await resolve('Rom 8:28; 30', hr)).rendered, 'Rim 8,28. 30')
+    assert.equal((await resolve('Rom 8:28; 30', hr)).rendered, 'Rim 8,28.30')
+  })
+
+  // As the teams wrote DAY 07 of Advent 2026 by hand.
+  test('ok: a range into the next chapter stays one range, in every language', async () => {
+    const ref = 'Matthew 9:35–10:1, 5a, 6-8'
+    assert.equal((await resolve(ref, en)).rendered, 'Matt 9:35-10:1, 5a, 6-8')
+    assert.equal((await resolve(ref, hr)).rendered, 'Mt 9,35-10,1.5a.6-8')
+    assert.equal((await resolve(ref, de)).rendered, 'Mt 9,35-10,1.5a.6-8')
+    assert.equal((await resolve(ref, t('hu'))).rendered, 'Mt 9,35–10,1.5a.6-8')
+    assert.equal((await resolve(ref, t('sk'))).rendered, 'Mt 9,35–10,1.5a.6–8')
+    assert.equal((await resolve('Genesis 1:1-2:3', hr)).rendered, 'Post 1,1-2,3')
+    assert.equal((await resolve('John 3:16-5:2', hr)).rendered, 'Iv 3,16-5,2')
+    assert.equal((await resolve('Gen 1-2', hr)).rendered, 'Post 1-2')
+  })
+
+  test('ok: a verse_tag in Slovak names the book and keeps plain hyphens', async () => {
+    const sk = t('sk')
+    const r = await resolve('Matthew 4:18-22', sk)
+    assert.equal(r.rendered, 'Mt 4,18–22')
+    assert.equal(r.tag, 'Matúš 4,18-22')
+    assert.equal((await resolve('Matúš 4,18-22', sk)).rendered, 'Mt 4,18–22')
+    assert.equal((await resolve('Matthew 4:18-22', hr)).tag, undefined)
   })
 
   test('partial: verses past the end of the chapter are noted', async () => {

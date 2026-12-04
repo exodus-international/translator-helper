@@ -170,3 +170,30 @@ test('an empty verse_tag is listed with the source reading, and offers to set it
   assert.deepEqual(calls.notation, [item]);
   assert.equal(screen.queryByRole('button', { name: /Fix all notations/ }), null);
 });
+
+test("a verse_tag naming other verses than the source's is offered the source's, outside Fix all", async () => {
+  const sourceTag: PassageResult = {
+    ...ok('Matthew 9:35-10:1, 5a, 6-8', 'Mt 9,35-10,1.5a.6-8', []),
+    verses: [{ id: 'MAT.9.35', chapter: 9, verse: 35, text: 'Isus je obilazio sve gradove.' }],
+  };
+  const text = '---\nverse_tag: Mk 1,15\n---\n';
+  const tagged = buildCheckItems({ text, citations: findCitations(text), results: RESULTS, sourceTag });
+  const calls = renderCheck({ items: tagged });
+
+  const [row] = within(screen.getByRole('list', { name: 'Citations' })).getAllByRole('listitem');
+  assert.match(row!.textContent ?? '', /Not the source’s reading/);
+  assert.match(row!.textContent ?? '', /The source’s verse_tag is Mt 9,35-10,1\.5a\.6-8/);
+  assert.equal(screen.queryByRole('button', { name: /Fix all/ }), null);
+  await userEvent.click(within(row!).getByRole('button', { name: 'Use the source’s' }));
+  assert.equal(calls.notation.length, 1);
+});
+
+test('a reading that is another passage is flagged, with no official text to put in', () => {
+  const text = '<span>Rim 8,28</span>\n\n*Na početku bijaše Riječ i Riječ bijaše u Boga.*\n';
+  renderCheck({ items: items(text) });
+
+  const [row] = within(screen.getByRole('list', { name: 'Citations' })).getAllByRole('listitem');
+  assert.match(row!.textContent ?? '', /Quoted text is another passage/);
+  assert.match(row!.textContent ?? '', /not Rim 8,28 \(\d+% match\)/);
+  assert.equal(within(row!).queryByRole('button', { name: 'Use official text' }), null);
+});

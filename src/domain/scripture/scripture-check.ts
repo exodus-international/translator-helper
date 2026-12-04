@@ -1,6 +1,7 @@
 import type { PassageResult, PassageStatus } from '@/domain/bible/bible.types';
 import {
   citationKey,
+  coverage,
   diffWords,
   findQuotedText,
   formatInlineQuote,
@@ -14,6 +15,7 @@ import {
   type DiffPart,
   type QuotedText,
 } from './citations';
+import { choosePassage, quotedScore } from './numbering';
 
 /**
  * The Scripture check: every citation in a translation, what the target Bible
@@ -55,12 +57,19 @@ export type NotationState =
   /** The Bible could not supply it (out of range, not mapped, …). */
   | 'unresolved'
   /** `verse_tag` is empty; the source's reading says what it should be. */
-  | 'missing-tag';
+  | 'missing-tag'
+  /** `verse_tag` names other verses than the source's `verse_tag`. */
+  | 'other-tag';
 
 export interface QuoteCheck extends QuotedText {
   similarity: number;
   /** The quotation is the official text, word for word. */
   matches: boolean;
+  /**
+   * The quotation is not like the passage, nor a few of its words: another
+   * passage, or the citation is wrong. Its text is never offered to replace it.
+   */
+  otherPassage: boolean;
   /** From the quotation to the official text; empty when it matches. */
   diff: DiffPart[];
   /** What replaces the quotation's range to make it official. */
@@ -90,6 +99,8 @@ export interface CheckInput {
   results: ReadonlyMap<string, PassageResult>;
   /** The source's resolved citations, by `citationKey` of their target rendering. */
   sourceRendered?: ReadonlyMap<string, PassageResult>;
+  /** The source's `verse_tag` passage in the target Bible, which the translation's `verse_tag` should name. */
+  sourceTag?: PassageResult | null;
 }
 
 /** The chapter and verses of a citation, without its book: "Matej 4,19" and "Mt 4,19" are both "4,19". */
@@ -103,7 +114,39 @@ const numbersOf = (citation: string) => citationKey(citation).replace(/^\d?\p{L}
 const sameNumbers = (written: string, rendered: string | undefined) =>
   Boolean(rendered) && numbersOf(written) === numbersOf(rendered!);
 
-export function buildCheckItems({ text, citations, results, sourceRendered }: CheckInput): CheckItem[] {
+const verseIds = (r: PassageResult | undefined) =>
+  isResolved(r) && r.verses?.length ? r.verses.map((v) => v.id).sort().join(' ') : null;
+
+/**
+ * A translation's `verse_tag` against the source's: null when it is the
+ * source's (as written, or the same verses in either numbering), 'same' when
+ * it names the source's verses another way, 'other' when other verses. A tag
+ * an automatic translation renumbered ("Mt 9,5-8.35-38; 10,1" for "Matthew
+ * 9:35-10:1, 5a, 6-8") resolves as written, so only the source shows it wrong.
+ */
+function againstSourceTag(written: string, own: PassageResult | undefined, tag: PassageResult): 'same' | 'other' | null {
+  if (citationKey(tag.tag ?? tag.rendered!) === citationKey(written)) return null;
+  const ids = verseIds(own);
+  if (ids && ids === verseIds(tag.native)) return null;
+  return ids && ids === verseIds(tag) ? 'same' : 'other';
+}
+
+/**
+ * The reading of a citation the RSV-CE numbering and the Bible's own read as
+ * different verses: the one its quoted text is. With nothing quoted it stays
+ * RSV-CE's, as English citations are by convention, and a note names the other.
+ */
+function chooseOwn(text: string, citation: Citation, verseTag: boolean, own: PassageResult | undefined) {
+  if (!own?.native) return { passage: own, notes: [] };
+  const choice = choosePassage(own, quotedScore(text, citation, verseTag), 'target', 'source');
+  if (!choice.ambiguous) return { passage: choice.passage, notes: [] };
+  return {
+    passage: own,
+    notes: isResolved(choice.other) ? [`In the Bible's own numbering it is ${choice.other.rendered}.`] : [],
+  };
+}
+
+export function buildCheckItems({ text, citations, results, sourceRendered, sourceTag }: CheckInput): CheckItem[] {
   const items: CheckItem[] = [];
   let line = 1;
   let counted = 0;
@@ -111,16 +154,23 @@ export function buildCheckItems({ text, citations, results, sourceRendered }: Ch
     for (let i = counted; i < citation.from; i++) if (text.charCodeAt(i) === 10) line++;
     counted = citation.from;
 
-    const own = results.get(citation.text);
     const key = citationKey(citation.text);
-    const fromSource = citation.notation === 'target' ? sourceRendered?.get(key) : undefined;
+    const verseTag = isVerseTag(text, citation);
+    const { passage: own, notes: numbering } = chooseOwn(text, citation, verseTag, results.get(citation.text));
+    const tag = verseTag && isResolved(sourceTag ?? undefined) ? sourceTag! : undefined;
+    const versus = tag ? againstSourceTag(citation.text, own, tag) : null;
+    const fromSource = versus ? tag : citation.notation === 'target' ? sourceRendered?.get(key) : undefined;
     const passage = fromSource ?? own;
     if (!passage || (!fromSource && NOT_A_REFERENCE.has(passage.status))) continue;
 
+    // A `verse_tag` is written as the language writes tags ("Matúš 4,18-22"), where that differs.
+    const rendered = passage.rendered && verseTag ? (passage.tag ?? passage.rendered) : passage.rendered;
     let notation: NotationState;
-    if (!isResolved(passage)) notation = 'unresolved';
-    else if (fromSource || citationKey(passage.rendered) === key) notation = 'official';
-    else if (citation.notation === 'english' || sameNumbers(citation.text, passage.rendered)) notation = 'fixable';
+    if (versus === 'other') notation = 'other-tag';
+    else if (!isResolved(passage)) notation = 'unresolved';
+    else if (citationKey(rendered!) === key) notation = 'official';
+    // The source's passage, written as a citation where a tag was wanted or the reverse.
+    else if (fromSource || citation.notation === 'english' || sameNumbers(citation.text, rendered)) notation = 'fixable';
     else notation = 'check-numbering';
 
     const verses = isResolved(passage) ? (passage.verses ?? []).map((v) => v.text) : [];
@@ -130,10 +180,10 @@ export function buildCheckItems({ text, citations, results, sourceRendered }: Ch
       citation,
       line,
       status: passage.status,
-      rendered: passage.rendered,
+      rendered,
       verses,
       officialText,
-      notes: passage.notes ?? [],
+      notes: [...(passage.notes ?? []), ...(passage === own ? numbering : [])],
       notation,
       // Under an uncertain numbering the official text may be the wrong verses,
       // so it is shown but never offered as a replacement.
@@ -158,7 +208,8 @@ export function missingVerseTagItem(text: string, reading: PassageResult | null 
   const slot = verseTagLine(text);
   if (!slot || slot.value) return null;
   const quoteMark = /^verse_tag:[ \t]*(["'])/.exec(slot.line)?.[1] ?? '';
-  const written = `verse_tag: ${quoteMark}${passage.rendered}${quoteMark}`;
+  const tag = passage.tag ?? passage.rendered;
+  const written = `verse_tag: ${quoteMark}${tag}${quoteMark}`;
   const citation: Citation = { text: 'verse_tag', raw: slot.line, from: slot.from, to: slot.to, notation: 'target' };
   const verses = (passage.verses ?? []).map((v) => v.text);
   let line = 1;
@@ -168,7 +219,7 @@ export function missingVerseTagItem(text: string, reading: PassageResult | null 
     citation,
     line,
     status: passage.status,
-    rendered: passage.rendered,
+    rendered: tag,
     verses,
     officialText: verses.length ? verses.join(' ') : passage.text,
     notes: passage.notes ?? [],
@@ -180,6 +231,8 @@ export function missingVerseTagItem(text: string, reading: PassageResult | null 
 
 /** Below this a reading under a heading is some other text, not the `verse_tag` passage. */
 const MIN_SAME_PASSAGE = 0.6;
+/** A quotation this much of whose words are in the passage quotes part of it. */
+const MIN_QUOTED_SHARE = 0.9;
 
 /**
  * The text a citation quotes. For `verse_tag`, the day's main reading: the
@@ -205,10 +258,12 @@ function checkQuote(
   const quote = quotedFor(text, citation, official, verseTag);
   if (!quote) return null;
   const matches = sameText(quote.plain, official);
+  const likeness = similarity(quote.plain, official);
   return {
     ...quote,
-    similarity: similarity(quote.plain, official),
+    similarity: likeness,
     matches,
+    otherPassage: !matches && likeness < MIN_SAME_PASSAGE && coverage(quote.plain, official) < MIN_QUOTED_SHARE,
     diff: matches ? [] : diffWords(quote.plain, official),
     replacement: quote.kind === 'reading' ? formatReading(verses, quote.layout) : formatInlineQuote(verses),
   };
@@ -230,7 +285,7 @@ export const notationEdit = (item: CheckItem): Edit | null =>
     : null;
 
 export const quoteEdit = (item: CheckItem): Edit | null =>
-  item.quote && !item.quote.matches
+  item.quote && !item.quote.matches && !item.quote.otherPassage
     ? { from: item.quote.from, to: item.quote.to, insert: item.quote.replacement, expected: item.quote.raw }
     : null;
 

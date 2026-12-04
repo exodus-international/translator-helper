@@ -10,7 +10,7 @@ import {
 } from '@/domain/scripture/scripture-check';
 import { cn } from '@/lib/utils';
 import { Loader2, Quote, Replace, RotateCw } from 'lucide-react';
-import { itemVerdict, numberingNote, TONE_CLASS, TONE_DOT, WordDiff } from './scripture-parts';
+import { itemVerdict, numberingNote, otherPassageNote, otherTagNote, TONE_CLASS, TONE_DOT, WordDiff } from './scripture-parts';
 
 export type ScriptureCheckState =
   | { kind: 'loading' }
@@ -206,7 +206,15 @@ function CheckRow({
         <p className="pl-3.5 text-[11px] leading-relaxed text-muted-foreground">{numberingNote(item, languageName)}</p>
       )}
 
-      {item.quote && !item.quote.matches && (
+      {item.notation === 'other-tag' && (
+        <p className="pl-3.5 text-[11px] leading-relaxed text-muted-foreground">{otherTagNote(item)}</p>
+      )}
+
+      {item.quote?.otherPassage && (
+        <p className="pl-3.5 text-[11px] leading-relaxed text-muted-foreground">{otherPassageNote(item)}</p>
+      )}
+
+      {item.quote && !item.quote.matches && !item.quote.otherPassage && (
         <WordDiff parts={item.quote.diff} className="ml-3.5 max-h-40 overflow-y-auto rounded-md bg-muted/50 p-2 text-[12px]" />
       )}
 
@@ -215,7 +223,7 @@ function CheckRow({
           {canFixNotation && (
             <Button size="xs" variant="outline" onClick={() => onFixNotation(item)}>
               <Replace />
-              {item.notation === 'missing-tag' ? 'Set verse_tag' : 'Fix notation'}
+              {item.notation === 'missing-tag' ? 'Set verse_tag' : item.notation === 'other-tag' ? 'Use the source\u2019s' : 'Fix notation'}
             </Button>
           )}
           {canUseText && (

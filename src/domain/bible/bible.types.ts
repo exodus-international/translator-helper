@@ -102,9 +102,11 @@ export interface Include {
   verses: boolean;
   rendered: boolean;
   source: boolean;
+  /** Also read the reference in the target's own numbering, as `native` when that differs. */
+  native: boolean;
 }
 
-export const DEFAULT_INCLUDE: Include = { text: true, verses: true, rendered: true, source: false };
+export const DEFAULT_INCLUDE: Include = { text: true, verses: true, rendered: true, source: false, native: false };
 
 export interface VerseDto {
   /** `JHN.3.16`, or `MAT.17.20-21` for verses the translation prints as one. */
@@ -122,10 +124,19 @@ export interface PassageResult {
   translation?: string;
   book?: string;
   rendered?: string;
+  /** `rendered` as the language writes a `verse_tag`, when that differs ("Matúš 4,18-22" for "Mt 4,18–22"). */
+  tag?: string;
   text?: string;
   verses?: VerseDto[];
-  source?: { rendered?: string; text?: string; verses?: VerseDto[] };
+  source?: { rendered?: string; tag?: string; text?: string; verses?: VerseDto[] };
   notes: string[];
+  /**
+   * The reference read with its numbers as the target Bible prints them (a
+   * lectionary's numbering, as for "Psalm 51:3-6"), when that is other verses
+   * than the RSV-CE reading or the RSV-CE reading fails. Its `source` is the
+   * RSV-CE text of those verses, when the target's numbering maps back.
+   */
+  native?: PassageResult;
 }
 
 export interface ReferenceCheck {
@@ -152,6 +163,7 @@ export const resolvePassagesSchema = z.object({
       verses: z.boolean().optional(),
       rendered: z.boolean().optional(),
       source: z.boolean().optional(),
+      native: z.boolean().optional(),
     })
     .optional(),
 });

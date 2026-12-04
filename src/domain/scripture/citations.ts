@@ -29,26 +29,32 @@ export interface Citation {
 // Spaces only, never a newline: a book at the end of one line and a number
 // at the start of the next are not a citation.
 const SP = '[ \\u00a0]';
-// "1 Kor", "I John", "2. Mojż", "Song of Songs", "Ps.", "Žid"; a single letter
-// too ("J 3,16" is Czech for John).
-const BOOK = String.raw`(?:(?:[1-4]|IV|I{1,3})\.?${SP}?)?\p{Lu}\p{Ll}*\.?(?:${SP}of(?:${SP}the)?${SP}\p{Lu}\p{Ll}+)?`;
+// "1 Kor", "I John", "First John", "2. Mojż", "Song of Songs", "Ps.", "Žid"; a
+// single letter too ("J 3,16" is Czech for John).
+const BOOK = String.raw`(?:(?:[1-4]|IV|I{1,3})\.?${SP}?|(?:First|Second|Third|1st|2nd|3rd)${SP})?\p{Lu}\p{Ll}*\.?(?:${SP}of(?:${SP}the)?${SP}\p{Lu}\p{Ll}+)?`;
 const DASH = String.raw`${SP}?[-–]${SP}?`;
+// A part of a verse: "27a", "5ab", "8abcd" (lectionaries cite half verses).
+const PART = '[a-z]{0,5}';
+// "and", "or" between list items: "Psalm 118:1 and 8-9", "Ps 25,10 i 14".
+const EN_AND = String.raw`${SP}(?:and|or|&)${SP}`;
+const EU_AND = String.raw`${SP}(?:i|and|und|a|és|in)${SP}`;
 // English: "3:16", "3:16-18", "3:16-4:2", then ", 20", "; 4:1". A continuation
 // that is the number of the next book ("; 2 Peter") is left alone.
-const EN_RANGE = String.raw`\d{1,3}(?::\d{1,3})?[a-z]?(?:${DASH}\d{1,3}(?::\d{1,3})?[a-z]?)?`;
-const ENGLISH = String.raw`\d{1,3}:\d{1,3}[a-z]?(?:${DASH}\d{1,3}(?::\d{1,3})?[a-z]?)?(?:${SP}?[,;]${SP}?${EN_RANGE}(?![\d:]|${SP}?\p{Lu}))*`;
+const EN_RANGE = String.raw`\d{1,3}(?::\d{1,3})?${PART}(?:${DASH}\d{1,3}(?::\d{1,3})?${PART})?`;
+const ENGLISH = String.raw`\d{1,3}:\d{1,3}${PART}(?:${DASH}\d{1,3}(?::\d{1,3})?${PART})?(?:(?:${SP}?[,;]${SP}?|${EN_AND})${EN_RANGE}(?![\d:\p{L}]|${SP}?\p{Lu}))*`;
 // Continental: "3,16", "3,16-18", "3,16-4,2", ".20" or ". 20" (Croatian) for a
 // verse list and "; 6,1" for another chapter. A list item is never the number
-// of the next book or chapter ("Iv 3,16. 2 Kor 5,17", "Mt 5,3. 6,1").
-const LIST_ITEM = String.raw`\d{1,3}[a-z]?(?:[-–]\d{1,3}[a-z]?)?(?![\d,:]|${SP}?\p{Lu})`;
-const EU_VERSES = String.raw`\d{1,3}[a-z]?(?:${DASH}\d{1,3}(?:,\d{1,3})?[a-z]?)?(?:\.${SP}?${LIST_ITEM})*`;
+// of the next book or chapter ("Iv 3,16. 2 Kor 5,17", "1Kor 13,4 i 2. Kor 5,17",
+// "Mt 5,3. 6,1").
+const LIST_ITEM = String.raw`\d{1,3}${PART}(?:[-–]\d{1,3}${PART})?(?![\d,:\p{L}]|${SP}?\p{Lu}|\.${SP}?\p{Lu}\p{Ll}*\.?${SP}?\d)`;
+const EU_VERSES = String.raw`\d{1,3}${PART}(?:${DASH}\d{1,3}(?:,\d{1,3})?${PART})?(?:(?:\.${SP}?|${EU_AND})${LIST_ITEM})*`;
 const CONTINENTAL = String.raw`\d{1,3},${EU_VERSES}(?:;${SP}?\d{1,3},${EU_VERSES})*`;
 
 // Books of one chapter are cited by verse alone ("Jude 5", "Jd 5-13", "Flm 4-7. 10"),
 // as every Bible here writes them. Only these names, so "Mt 5" or "Day 9" never
 // becomes a citation.
 const ONE_CHAPTER_BOOK = String.raw`(?:[23]\.?${SP}?(?:John|Jn|Iv|Ivanova|Joh|Johannes|J|Janův|Jánov|Janez|János)|Jude|Judas|Juda|Jud|Júdás|Júd|Jd|Ju|Obadiah|Obad|Obadija|Obadja|Obd|Ob|Abdiáša|Abdiáš|Abdijáš|Abdiás|Abdija|Abd|Philemon|Philem|Phlm|Filemonovi|Filemonu|Filemon|Filem|Flm|Fm)\.?`;
-const VERSES_ONLY = String.raw`\d{1,3}[a-z]?(?:${DASH}\d{1,3}[a-z]?)?(?:[.,]${SP}?${LIST_ITEM})*`;
+const VERSES_ONLY = String.raw`\d{1,3}${PART}(?:${DASH}\d{1,3}${PART})?(?:(?:[.,]${SP}?|${EU_AND}|${EN_AND})${LIST_ITEM})*`;
 
 const CITATION = new RegExp(
   String.raw`(?<![\p{L}\p{N}])(?:${BOOK}${SP}?(?:${ENGLISH}|${CONTINENTAL})|${ONE_CHAPTER_BOOK}${SP}${VERSES_ONLY})(?![\p{L}\p{N}])`,
@@ -419,6 +425,23 @@ export function similarity(a: string, b: string): number {
     }
   }
   return (2 * shared) / (wa.length + wb.length);
+}
+
+/** How much of `part`'s words `whole` has, from 0 to 1: a quotation of a few words from a long verse scores high. */
+export function coverage(part: string, whole: string): number {
+  const words = (text: string) => text.toLowerCase().match(/\p{L}+/gu) ?? [];
+  const pool = new Map<string, number>();
+  for (const w of words(whole)) pool.set(w, (pool.get(w) ?? 0) + 1);
+  const quoted = words(part);
+  let found = 0;
+  for (const w of quoted) {
+    const left = pool.get(w) ?? 0;
+    if (left > 0) {
+      found++;
+      pool.set(w, left - 1);
+    }
+  }
+  return quoted.length ? found / quoted.length : 0;
 }
 
 /** The same words in the same order, whatever the spacing. */
