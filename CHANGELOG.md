@@ -1,3 +1,19 @@
+## [1.6.3](https://github.com/exodus-international/translator-helper/compare/v1.6.2...v1.6.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* **bible:** charge a chapter RSV-CE lacks by the target's own count before reading it ([08ab00c](https://github.com/exodus-international/translator-helper/commit/08ab00c6cbc22455b5df7eba3edcfbc606536cd9))
+* **bible:** charge the verse budget before reading chapters in the target numbering ([37a8fac](https://github.com/exodus-international/translator-helper/commit/37a8fac8816140f1aacc6a04b781765aeb4c90ab))
+* **bible:** keep a part of a verse cited alone apart from the range before it ([717198f](https://github.com/exodus-international/translator-helper/commit/717198f4992986b348db917cc593ad36eb0d93c8))
+* **bible:** render a range between two parts of one verse in full ([23d49b6](https://github.com/exodus-international/translator-helper/commit/23d49b6070a45841d66e63a1cfe4fff760e257cd))
+* **scripture:** break a psalm at every poetic line, as the source does ([937db0a](https://github.com/exodus-international/translator-helper/commit/937db0a5b023fb002a509f81ca04dd267daddcee))
+* **scripture:** check a verse_tag against the day's only reading even when it is another passage ([0e11187](https://github.com/exodus-international/translator-helper/commit/0e11187ebd353731ae164bb90b25b2a475f8c74b))
+* **scripture:** compare a translation's verse_tag with the reading the source chose, not the one it rejected ([9e68268](https://github.com/exodus-international/translator-helper/commit/9e6826847557eb7fc3bb79f376260bf35542a7d1))
+* **scripture:** find citations written with a Slovak verse_tag's book name, as the app writes it ([12c03dc](https://github.com/exodus-international/translator-helper/commit/12c03dc99b120cb4868d66d625c79e7ea6370b5c))
+* **scripture:** leave a citation the two numberings read apart for a person, whatever its notation, and show its other reading ([692c02e](https://github.com/exodus-international/translator-helper/commit/692c02e90c57e357fda2f55f01820dca4805762d))
+* **scripture:** read a source citation only the target numbering can make as that reading, quoted or not ([5dfbdc1](https://github.com/exodus-international/translator-helper/commit/5dfbdc1f8cb29a8088a9899640b137f97d6a49aa))
+* **scripture:** read lectionary numbering, verse tags and readings as the target languages write them ([e741222](https://github.com/exodus-international/translator-helper/commit/e74122232ffa9055c60ac363c2fc84aa10f75b9e))
 ## [1.6.2](https://github.com/exodus-international/translator-helper/compare/v1.6.1...v1.6.2) (2026-11-29)
 
 
