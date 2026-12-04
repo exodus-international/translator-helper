@@ -320,4 +320,22 @@ export const COMMON_ALIASES: Record<string, string> = {
   'philem': 'PHM',
   '1pet': '1PE',
   '2pet': '2PE',
+
+  // Added by hand: names English and Croatian sources write that the map above
+  // lacks. "Psalm 27:3" is how lectionaries cite one psalm.
+  'psalm': 'PSA',
+  'pss': 'PSA',
+  'qoheleth': 'ECC',
+  'qoh': 'ECC',
+  'canticles': 'SNG',
+  'canticleofcanticles': 'SNG',
+  'ecclesiasticus': 'SIR',
+  'revelations': 'REV',
+  'apocalypse': 'REV',
+  'jam': 'JAS',
+  'psalam': 'PSA',
+  'suc': 'JDG',
+  'mudre': 'PRO',
+  'pjesma': 'SNG',
+  'hebr': 'HEB',
 }
