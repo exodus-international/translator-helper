@@ -195,6 +195,16 @@ test('a reading keeps the stanzas and <br> line breaks of the document', () => {
   );
 });
 
+test('a psalm keeps the poetic lines of each verse where the document breaks lines', () => {
+  const layout = readingLayout(['*Praise the Lord! <br>', 'For it is good to sing. <br>', 'The Lord builds up Jerusalem.*']);
+  const verses = ['Aleluja!\nJer je lijepo svirati.', 'Gospod gradi Jeruzalem;\nokuplja raspršene.'];
+  assert.equal(
+    formatReading(verses, layout),
+    '*Aleluja! <br>\nJer je lijepo svirati. <br>\nGospod gradi Jeruzalem; <br>\nokuplja raspršene.*',
+  );
+  assert.equal(formatReading(verses, readingLayout(['*Praise the Lord. The Lord builds.*'])), '*Aleluja! Jer je lijepo svirati. Gospod gradi Jeruzalem; okuplja raspršene.*');
+});
+
 test('a paragraph break inside a verse moves to the nearest verse boundary', () => {
   const layout = readingLayout(['*One two three four five.*', '', '*Six. Seven eight nine ten.*']);
   assert.equal(formatReading(['A.', 'B.'], layout, ['One two three four five six.', 'Seven eight nine ten.']), '*A.*\n\n*B.*');

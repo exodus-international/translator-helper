@@ -193,14 +193,21 @@ function blockEnds(layout: ReadingBlock[], weights: string[], count: number): nu
 
 /**
  * Verses as an italic reading, set like `layout`: the same paragraphs and
- * stanzas, a verse per line where the document breaks lines (with its `<br>`
- * when it uses one), a paragraph otherwise. An empty layout is one paragraph.
+ * stanzas, a verse (and each poetic line of it) per line where the document
+ * breaks lines (with its `<br>` when it uses one), a paragraph otherwise. An
+ * empty layout is one paragraph.
  *
  * `weights` is the passage verse by verse in the language of the layout, when
  * `verses` is in another: it says which verses each paragraph holds.
  */
 export function formatReading(verses: string[], layout: ReadingBlock[], weights: string[] = verses): string {
-  const text = verses.map((v) => escapeMarkdown(v.replace(/\s+/g, ' ').trim()));
+  // A verse of poetry keeps its own lines, as the Bible breaks them.
+  const text = verses.map((v) =>
+    v
+      .split('\n')
+      .map((line) => escapeMarkdown(line.replace(/\s+/g, ' ').trim()))
+      .filter(Boolean),
+  );
   const blocks = layout.length ? layout : [{ lines: 1, words: 0, lineBreak: null }];
   const ends = blockEnds(blocks, weights, text.length);
   const out: string[] = [];
@@ -210,7 +217,7 @@ export function formatReading(verses: string[], layout: ReadingBlock[], weights:
     from = Math.max(from, ends[i]);
     if (part.length === 0) return;
     const separator = block.lineBreak ? ` ${block.lineBreak}\n` : block.lines > 1 ? '\n' : ' ';
-    out.push(`*${part.join(separator)}*`);
+    out.push(`*${part.flat().join(separator)}*`);
   });
   return out.join('\n\n');
 }
