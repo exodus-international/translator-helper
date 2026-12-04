@@ -12,6 +12,7 @@ import {
   untaggedReading,
   type Citation,
 } from './citations';
+import { tagStyle } from '@/domain/bible/lib/render';
 
 const texts = (text: string) => findCitations(text).map((c) => c.text);
 
@@ -21,6 +22,12 @@ test('English citations, with ranges, lists and continuations', () => {
   assert.deepEqual(texts('Song of Songs 2:10 and John 3:16-4:2'), ['Song of Songs 2:10', 'John 3:16-4:2']);
   assert.deepEqual(texts('I John 4:8 and Ps. 23:1'), ['I John 4:8', 'Ps. 23:1']);
   assert.deepEqual(texts('verse 18a: Luke 1:18a'), ['Luke 1:18a']);
+});
+
+test('every book name a Slovak verse_tag is written with is a citation', () => {
+  for (const name of Object.values(tagStyle('sk').names)) {
+    assert.deepEqual(texts(`verse_tag: ${name} 2,1-4`), [`${name} 2,1-4`]);
+  }
 });
 
 test('a continuation that starts the next book is left to it', () => {

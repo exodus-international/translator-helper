@@ -8,6 +8,8 @@
  * patterns can afford to be generous.
  */
 
+import { TAG_NAMES } from '@/domain/bible/lib/abbreviations';
+
 // ─── Citations ────────────────────────────────────────────
 
 export type CitationNotation = 'english' | 'target';
@@ -29,9 +31,14 @@ export interface Citation {
 // Spaces only, never a newline: a book at the end of one line and a number
 // at the start of the next are not a citation.
 const SP = '[ \\u00a0]';
-// "1 Kor", "I John", "First John", "2. Mojż", "Song of Songs", "Ps.", "Žid"; a
-// single letter too ("J 3,16" is Czech for John).
-const BOOK = String.raw`(?:(?:[1-4]|IV|I{1,3})\.?${SP}?|(?:First|Second|Third|1st|2nd|3rd)${SP})?\p{Lu}\p{Ll}*\.?(?:${SP}of(?:${SP}the)?${SP}\p{Lu}\p{Ll}+)?`;
+// The lower-case words of the book names a `verse_tag` is written with ("Skutky apoštolov", "Pieseň piesní").
+const TAG_NAME_TAILS = Object.values(TAG_NAMES)
+  .flatMap((names) => Object.values(names))
+  .flatMap((name) => name.match(/(?<=\p{L}) (\p{Ll}.*)$/u)?.[1].replaceAll(' ', SP) ?? [])
+  .join('|');
+// "1 Kor", "I John", "First John", "2. Mojż", "Song of Songs", "Skutky apoštolov",
+// "Ps.", "Žid"; a single letter too ("J 3,16" is Czech for John).
+const BOOK = String.raw`(?:(?:[1-4]|IV|I{1,3})\.?${SP}?|(?:First|Second|Third|1st|2nd|3rd)${SP})?\p{Lu}\p{Ll}*\.?(?:${SP}of(?:${SP}the)?${SP}\p{Lu}\p{Ll}+|${SP}(?:${TAG_NAME_TAILS}))?`;
 const DASH = String.raw`${SP}?[-–]${SP}?`;
 // A part of a verse: "27a", "5ab", "8abcd" (lectionaries cite half verses).
 const PART = '[a-z]{0,5}';
