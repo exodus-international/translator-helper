@@ -320,5 +320,27 @@ test("a source verse_tag only the target's own numbering can read is that readin
   const native = ok('Joel 4:1', 'Jl 4,1', ['Jer gle, u dane one.']);
   const result: PassageResult = { ref: 'Joel 4:1', status: 'out_of_range', notes: [], native };
   const text = '---\nverse_tag: Joel 4:1\n---\n';
-  assert.equal(sourcePassage(text, findCitations(text)[0]!, result), native);
+  assert.equal(sourcePassage(text, findCitations(text)[0]!, result)?.rendered, 'Jl 4,1');
+});
+
+test("a verse_tag naming the reading the source's quotation rejected is not the source's", () => {
+  const psalm = (rendered: string, first: number, text: string, english: string): PassageResult => ({
+    ref: 'Ps 51,3-6',
+    status: 'ok',
+    rendered,
+    verses: [0, 1, 2, 3].map((i) => ({ id: `PSA.51.${first + i}`, chapter: 51, verse: first + i, text: i ? '' : text })),
+    text,
+    source: { text: english },
+    notes: [],
+  });
+  const rsv = psalm('Ps 51,5-8', 5, 'Grešan se rodih, u grijehu me zače majka.', 'Behold, I was brought forth in iniquity.');
+  const native = psalm('Ps 51,3-6', 3, 'Smiluj mi se, Bože, po milosrđu svojem.', 'Have mercy on me, O God.');
+  const source = '---\nverse_tag: Psalm 51:3-6\n---\n\n# A Reading\n\n*Behold, I was brought forth in iniquity.*\n';
+  const sourceTag = sourcePassage(source, findCitations(source)[0]!, { ...rsv, native })!;
+
+  const text = '---\nverse_tag: Ps 51,3-6\n---\n\n# Čitanje\n\n*Smiluj mi se, Bože, po milosrđu svojem.*\n';
+  const results = new Map([['Ps 51,3-6', { ...rsv, native }]]);
+  const [item] = buildCheckItems({ text, citations: findCitations(text), results, sourceTag });
+  assert.equal(item!.notation, 'other-tag');
+  assert.equal(item!.rendered, 'Ps 51,5-8');
 });

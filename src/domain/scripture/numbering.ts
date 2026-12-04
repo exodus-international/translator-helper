@@ -88,11 +88,12 @@ export function quotedScore(text: string, citation: Citation, verseTag: boolean)
 
 /**
  * The passage a source citation is, read as the source's quoted text says: a
- * reading only one numbering can make is that one, quoted or not. When nothing
- * decides, the result stays as resolved, both readings in it.
+ * reading only one numbering can make is that one, quoted or not. The reading
+ * not chosen is dropped, so a translation naming it is not taken for the
+ * source's. When nothing decides, the result stays as resolved, both readings in it.
  */
 export function sourcePassage<T extends Readable>(text: string, citation: Citation, result: T | undefined): T | undefined {
   const score = result?.native ? quotedScore(text, citation, isVerseTag(text, citation)) : null;
   const choice = choosePassage(result, score, 'source', 'source');
-  return choice.ambiguous ? result : choice.passage;
+  return choice.ambiguous || !choice.passage ? result : { ...choice.passage, native: undefined };
 }
