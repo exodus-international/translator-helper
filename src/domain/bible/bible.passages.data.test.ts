@@ -200,4 +200,47 @@ describe('resolvePassage (bible-api data)', { skip }, async () => {
     assert.equal(over.status, 'out_of_range')
     assert.deepEqual(over.notes, ['Too many verses in one request.'])
   })
+  // The second reading, in the target's own numbering, reads chapters the first did not.
+  const counting = () => {
+    let reads = 0
+    const chapterText = index.chapterText.bind(index)
+    const spy = Object.assign(Object.create(index), {
+      chapterText: (bookId: string, chapter: number) => {
+        reads++
+        return chapterText(bookId, chapter)
+      },
+    }) as typeof index
+    return { spy, reads: () => reads }
+  }
+  const NATIVE: Include = { ...DEFAULT_INCLUDE, native: true }
+
+  test('a reference refused for its size is not read again in the target numbering', async () => {
+    const { spy, reads } = counting()
+    const r = await resolvePassage(spy, 'Ps 1-150', t('sar-hr'), NATIVE)
+    assert.equal(r.status, 'out_of_range')
+    assert.equal(reads(), 0)
+  })
+
+  test('the target-numbering reading reads at most 30 chapters across all the books of a reference', async () => {
+    const list = (book: string) => `${book} ${Array.from({ length: 20 }, (_, i) => `${i + 1}:1`).join(', ')}`
+    const ref = `${list('Gen')}; ${list('Exod')}`
+    const plain = counting()
+    await resolvePassage(plain.spy, ref, t('sar-hr'), DEFAULT_INCLUDE)
+    const both = counting()
+    await resolvePassage(both.spy, ref, t('sar-hr'), NATIVE)
+    assert.ok(both.reads() - plain.reads() <= 30, `${both.reads() - plain.reads()} chapters read`)
+  })
+
+  test('the target-numbering reading is charged before its chapters are read', async () => {
+    const first = new VerseBudget(1000)
+    await resolvePassage(index, 'Ps 51:3-6', t('sar-hr'), DEFAULT_INCLUDE, first)
+    const cost = 1000 - first.remaining
+    const { spy, reads } = counting()
+    const budget = new VerseBudget(cost)
+    await resolvePassage(spy, 'Ps 51:3-6', t('sar-hr'), NATIVE, budget)
+    assert.equal(budget.refused, true)
+    const mainOnly = counting()
+    await resolvePassage(mainOnly.spy, 'Ps 51:3-6', t('sar-hr'), DEFAULT_INCLUDE, new VerseBudget(cost))
+    assert.equal(reads(), mainOnly.reads())
+  })
 })

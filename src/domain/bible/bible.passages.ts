@@ -45,6 +45,8 @@ class Miss {
   constructor(
     public status: Exclude<PassageStatus, 'ok' | 'partial'>,
     public note?: string,
+    /** Refused for its size, not for what it names: no other reading of it is tried. */
+    public tooLarge = false,
   ) {}
 }
 
@@ -79,7 +81,13 @@ export async function resolvePassage(
   if (!parsed) return { ref, status: 'unparseable', translation: target.code, notes: ['Not a Bible reference.'] };
 
   const main = await read(index, ref, parsed, target, include, budget, 'source');
-  if (!include.native || target.id === source.id || main.result.status === 'unknown_book' || budget.refused) {
+  if (
+    !include.native ||
+    target.id === source.id ||
+    main.result.status === 'unknown_book' ||
+    main.tooLarge ||
+    budget.refused
+  ) {
     return main.result;
   }
   const own = await read(index, ref, parsed, target, include, budget, 'target');
@@ -103,13 +111,15 @@ async function read(
   include: Include,
   budget: VerseBudget,
   numbering: 'source' | 'target',
-): Promise<{ result: PassageResult; ids: string }> {
+): Promise<{ result: PassageResult; ids: string; tooLarge?: boolean }> {
   const source = index.source!;
   const withSource = include.source && target.id !== source.id;
   const passages: Passage[] = [];
   const sources: Passage[] = [];
   let firstBook: string | undefined;
   let length = 0;
+  // Chapters read in the target's numbering, across every book of the reference.
+  const chapters = { read: 0 };
   try {
     for (const p of parsed) {
       const usfm = index.resolveBook(p.book, target);
@@ -125,12 +135,16 @@ async function read(
       } else {
         const book = index.findBook(target, usfm);
         if (!book) throw new Miss('book_not_in_translation', `${target.code} does not contain ${usfm}.`);
-        const loaded = await chaptersOf(index, book.id, book.chapterCount, p.ranges);
+        // Charged before any chapter is read, from what the ranges name; what they turn out to hold is charged after.
+        const expected = expectedVerses(index.sourceVerses.get(usfm), p.ranges, book.chapterCount);
+        if (length + expected > MAX_VERSES_PER_REF) throw tooLong();
+        budget.take(expected * (withSource ? 2 : 1));
+        const loaded = await chaptersOf(index, book.id, book.chapterCount, p.ranges, chapters);
         const numbers = new Map([...loaded].map(([c, rows]) => [c, [...rows.keys()]]));
         const addresses = expand(numbers, target, usfm, p.ranges);
         length += addresses.addresses.length;
         if (length > MAX_VERSES_PER_REF) throw tooLong();
-        budget.take(addresses.addresses.length * (withSource ? 2 : 1));
+        budget.take(Math.max(0, addresses.addresses.length - expected) * (withSource ? 2 : 1));
         const passage = await fetchPassage(index, usfm, addresses, target, { own: true, loaded });
         passages.push(passage);
         if (withSource) {
@@ -148,7 +162,7 @@ async function read(
       ...(firstBook && { book: firstBook }),
       notes: err.note ? [err.note] : [],
     };
-    return { result, ids: '' };
+    return { result, ids: '', tooLarge: err.tooLarge };
   }
 
   const notes = passages.flatMap((p) => p.notes);
@@ -169,10 +183,29 @@ async function read(
 }
 
 const tooLong = () =>
-  new Miss('out_of_range', `The passage covers more than ${MAX_VERSES_PER_REF} verses; cite a shorter one.`);
+  new Miss('out_of_range', `The passage covers more than ${MAX_VERSES_PER_REF} verses; cite a shorter one.`, true);
 
-/** Most chapters one reference may read in the target's own numbering ("Gen 1-3"). */
+/** Most chapters one reference may read in the target's own numbering ("Gen 1-3"), across all its books. */
 const MAX_CHAPTERS_PER_REF = 30;
+
+/**
+ * How many verses the ranges name, before the target's chapters are read:
+ * verse numbers where given, and RSV-CE's count for a whole chapter or the
+ * rest of one. The target's numbering may differ by a verse or two.
+ */
+function expectedVerses(source: Map<number, number[]> | undefined, ranges: VerseRange[], chapterCount: number): number {
+  let n = 0;
+  for (const r of ranges) {
+    const last = Math.min(r.toChapter, chapterCount, r.fromChapter + MAX_CHAPTERS_PER_REF);
+    for (let c = r.fromChapter; c <= last; c++) {
+      const count = source?.get(c)?.length ?? 0;
+      const from = c === r.fromChapter && r.fromVerse !== null ? r.fromVerse : 1;
+      const to = c === r.toChapter && r.toVerse !== null ? r.toVerse : count;
+      n += Math.max(0, to - from + 1);
+    }
+  }
+  return n;
+}
 
 /** The target chapters the ranges cover, as the target prints them. */
 async function chaptersOf(
@@ -180,14 +213,16 @@ async function chaptersOf(
   bookId: string,
   chapterCount: number,
   ranges: VerseRange[],
+  counted: { read: number },
 ): Promise<Map<number, Map<number, VerseRow>>> {
   const wanted = new Set<number>();
   for (const r of ranges) {
     for (let c = r.fromChapter; c <= Math.min(r.toChapter, chapterCount); c++) {
       wanted.add(c);
-      if (wanted.size > MAX_CHAPTERS_PER_REF) throw tooLong();
+      if (counted.read + wanted.size > MAX_CHAPTERS_PER_REF) throw tooLong();
     }
   }
+  counted.read += wanted.size;
   const out = new Map<number, Map<number, VerseRow>>();
   for (const c of [...wanted].sort((a, b) => a - b)) {
     const rows = await index.chapterText(bookId, c);
