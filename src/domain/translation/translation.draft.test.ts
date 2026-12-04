@@ -61,7 +61,7 @@ test("uses the document's project's entries, and fills standard text before Scri
   assert.equal(asked.sent?.sourceContent, '{{std:1}}\n\nRead {{bible:1}}.');
   assert.equal(asked.sent?.scripturePrompt, 'SCRIPTURE PROMPT');
   assert.match(asked.sent?.standardPrompt ?? '', /\{\{std:1\}\}/);
-  assert.deepEqual(result, { translatedContent: '# Očenaš\n\nPročitaj Iv 3,16.', notices: ['a Scripture notice'] });
+  assert.deepEqual(result, { translatedContent: '# Očenaš\n\nPročitaj Iv 3,16.', notices: ['a Scripture notice'], standardNotices: [] });
 });
 
 test('uses general entries only for a request that names no document', async () => {
@@ -77,14 +77,14 @@ test('sends a YAML root file to the model as it is, without Scripture or standar
   assert.equal(asked.entriesFor, undefined);
   assert.equal(asked.sent?.sourceContent, REQUEST.sourceContent);
   assert.equal(asked.sent?.standardPrompt, undefined);
-  assert.deepEqual(result, { translatedContent: 'key: vrijednost', notices: [] });
+  assert.deepEqual(result, { translatedContent: 'key: vrijednost', notices: [], standardNotices: [] });
 });
 
-test("lists the standard translations' notices before Scripture's", async () => {
+test("keeps the standard translations' notices apart from Scripture's", async () => {
   const { fake } = deps(() => 'Pročitaj {{bible:1}}.');
-  const { notices } = await draftTranslation(REQUEST, LANGUAGE, fake);
-  assert.deepEqual(notices, [
+  const { notices, standardNotices } = await draftTranslation(REQUEST, LANGUAGE, fake);
+  assert.deepEqual(standardNotices, [
     'The AI dropped the standard translation of "Our Father"; add it where it belongs.',
-    'a Scripture notice',
   ]);
+  assert.deepEqual(notices, ['a Scripture notice']);
 });

@@ -1,3 +1,4 @@
+import { TAG_NAMES } from './lib/abbreviations';
 import { COMMON_ALIASES } from './lib/aliases';
 import { publicBookId } from './lib/canon';
 import { normalizeBook } from './lib/reference';
@@ -55,6 +56,12 @@ export interface IndexSnapshot {
   /** usfm -> chapter -> verse numbers of the source, merged verses expanded. */
   sourceVerses: Map<string, Map<number, number[]>>;
 }
+
+/** "I Corinthians", "II Kings", "First John": the book's number, written out. */
+const ORDINAL = /^(iv|iii|ii|i|first|second|third|fourth|1st|2nd|3rd|4th)\.?\s+(?=\p{L})/iu;
+const ORDINALS: Record<string, number> = {
+  i: 1, ii: 2, iii: 3, iv: 4, first: 1, second: 2, third: 3, fourth: 4, '1st': 1, '2nd': 2, '3rd': 3, '4th': 4,
+};
 
 export type ChapterLoader = (bookId: string, chapter: number) => Promise<VerseRow[]>;
 
@@ -136,9 +143,12 @@ export class BibleIndex {
   // language. Exact matches only: an unknown alias is unknown_book, never a guess.
 
   resolveBook(raw: string, tr: IndexTranslation): string | null {
-    const k = normalizeBook(raw);
-    if (!k) return null;
-    return this.global.get(k) ?? this.own.get(tr.id)?.get(k) ?? this.unambiguous.get(k) ?? null;
+    const find = (name: string) => {
+      const k = normalizeBook(name);
+      return k ? (this.global.get(k) ?? this.own.get(tr.id)?.get(k) ?? this.unambiguous.get(k) ?? null) : null;
+    };
+    const numbered = raw.trim().replace(ORDINAL, (_, word: string) => `${ORDINALS[word.toLowerCase()]} `);
+    return find(raw) ?? (numbered !== raw.trim() ? find(numbered) : null);
   }
 
   async chapterText(bookId: string, chapter: number): Promise<Map<number, VerseRow>> {
@@ -151,8 +161,10 @@ export class BibleIndex {
 
   private namesOf(tr: IndexTranslation): Map<string, string> {
     const map = new Map<string, string>();
+    const tagNames = TAG_NAMES[tr.language] ?? {};
     for (const b of this.booksOf(tr)) {
-      for (const name of [b.abbreviation, b.shortName, b.name]) {
+      // The name a `verse_tag` uses ("Matúš") is the language's own too.
+      for (const name of [b.abbreviation, b.shortName, b.name, tagNames[b.usfm] ?? '']) {
         const k = normalizeBook(name);
         if (k && !map.has(k)) map.set(k, b.usfm);
       }

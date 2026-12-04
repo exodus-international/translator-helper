@@ -8,6 +8,8 @@
  * patterns can afford to be generous.
  */
 
+import { TAG_NAMES } from '@/domain/bible/lib/abbreviations';
+
 // ─── Citations ────────────────────────────────────────────
 
 export type CitationNotation = 'english' | 'target';
@@ -29,26 +31,37 @@ export interface Citation {
 // Spaces only, never a newline: a book at the end of one line and a number
 // at the start of the next are not a citation.
 const SP = '[ \\u00a0]';
-// "1 Kor", "I John", "2. Mojż", "Song of Songs", "Ps.", "Žid"; a single letter
-// too ("J 3,16" is Czech for John).
-const BOOK = String.raw`(?:(?:[1-4]|IV|I{1,3})\.?${SP}?)?\p{Lu}\p{Ll}*\.?(?:${SP}of(?:${SP}the)?${SP}\p{Lu}\p{Ll}+)?`;
+// The lower-case words of the book names a `verse_tag` is written with ("Skutky apoštolov", "Pieseň piesní").
+const TAG_NAME_TAILS = Object.values(TAG_NAMES)
+  .flatMap((names) => Object.values(names))
+  .flatMap((name) => name.match(/(?<=\p{L}) (\p{Ll}.*)$/u)?.[1].replaceAll(' ', SP) ?? [])
+  .join('|');
+// "1 Kor", "I John", "First John", "2. Mojż", "Song of Songs", "Skutky apoštolov",
+// "Ps.", "Žid"; a single letter too ("J 3,16" is Czech for John).
+const BOOK = String.raw`(?:(?:[1-4]|IV|I{1,3})\.?${SP}?|(?:First|Second|Third|1st|2nd|3rd)${SP})?\p{Lu}\p{Ll}*\.?(?:${SP}of(?:${SP}the)?${SP}\p{Lu}\p{Ll}+|${SP}(?:${TAG_NAME_TAILS}))?`;
 const DASH = String.raw`${SP}?[-–]${SP}?`;
+// A part of a verse: "27a", "5ab", "8abcd" (lectionaries cite half verses).
+const PART = '[a-z]{0,5}';
+// "and", "or" between list items: "Psalm 118:1 and 8-9", "Ps 25,10 i 14".
+const EN_AND = String.raw`${SP}(?:and|or|&)${SP}`;
+const EU_AND = String.raw`${SP}(?:i|and|und|a|és|in)${SP}`;
 // English: "3:16", "3:16-18", "3:16-4:2", then ", 20", "; 4:1". A continuation
 // that is the number of the next book ("; 2 Peter") is left alone.
-const EN_RANGE = String.raw`\d{1,3}(?::\d{1,3})?[a-z]?(?:${DASH}\d{1,3}(?::\d{1,3})?[a-z]?)?`;
-const ENGLISH = String.raw`\d{1,3}:\d{1,3}[a-z]?(?:${DASH}\d{1,3}(?::\d{1,3})?[a-z]?)?(?:${SP}?[,;]${SP}?${EN_RANGE}(?![\d:]|${SP}?\p{Lu}))*`;
+const EN_RANGE = String.raw`\d{1,3}(?::\d{1,3})?${PART}(?:${DASH}\d{1,3}(?::\d{1,3})?${PART})?`;
+const ENGLISH = String.raw`\d{1,3}:\d{1,3}${PART}(?:${DASH}\d{1,3}(?::\d{1,3})?${PART})?(?:(?:${SP}?[,;]${SP}?|${EN_AND})${EN_RANGE}(?![\d:\p{L}]|${SP}?\p{Lu}))*`;
 // Continental: "3,16", "3,16-18", "3,16-4,2", ".20" or ". 20" (Croatian) for a
 // verse list and "; 6,1" for another chapter. A list item is never the number
-// of the next book or chapter ("Iv 3,16. 2 Kor 5,17", "Mt 5,3. 6,1").
-const LIST_ITEM = String.raw`\d{1,3}[a-z]?(?:[-–]\d{1,3}[a-z]?)?(?![\d,:]|${SP}?\p{Lu})`;
-const EU_VERSES = String.raw`\d{1,3}[a-z]?(?:${DASH}\d{1,3}(?:,\d{1,3})?[a-z]?)?(?:\.${SP}?${LIST_ITEM})*`;
+// of the next book or chapter ("Iv 3,16. 2 Kor 5,17", "1Kor 13,4 i 2. Kor 5,17",
+// "Mt 5,3. 6,1").
+const LIST_ITEM = String.raw`\d{1,3}${PART}(?:[-–]\d{1,3}${PART})?(?![\d,:\p{L}]|${SP}?\p{Lu}|\.${SP}?\p{Lu}\p{Ll}*\.?${SP}?\d)`;
+const EU_VERSES = String.raw`\d{1,3}${PART}(?:${DASH}\d{1,3}(?:,\d{1,3})?${PART})?(?:(?:\.${SP}?|${EU_AND})${LIST_ITEM})*`;
 const CONTINENTAL = String.raw`\d{1,3},${EU_VERSES}(?:;${SP}?\d{1,3},${EU_VERSES})*`;
 
 // Books of one chapter are cited by verse alone ("Jude 5", "Jd 5-13", "Flm 4-7. 10"),
 // as every Bible here writes them. Only these names, so "Mt 5" or "Day 9" never
 // becomes a citation.
 const ONE_CHAPTER_BOOK = String.raw`(?:[23]\.?${SP}?(?:John|Jn|Iv|Ivanova|Joh|Johannes|J|Janův|Jánov|Janez|János)|Jude|Judas|Juda|Jud|Júdás|Júd|Jd|Ju|Obadiah|Obad|Obadija|Obadja|Obd|Ob|Abdiáša|Abdiáš|Abdijáš|Abdiás|Abdija|Abd|Philemon|Philem|Phlm|Filemonovi|Filemonu|Filemon|Filem|Flm|Fm)\.?`;
-const VERSES_ONLY = String.raw`\d{1,3}[a-z]?(?:${DASH}\d{1,3}[a-z]?)?(?:[.,]${SP}?${LIST_ITEM})*`;
+const VERSES_ONLY = String.raw`\d{1,3}${PART}(?:${DASH}\d{1,3}${PART})?(?:(?:[.,]${SP}?|${EU_AND}|${EN_AND})${LIST_ITEM})*`;
 
 const CITATION = new RegExp(
   String.raw`(?<![\p{L}\p{N}])(?:${BOOK}${SP}?(?:${ENGLISH}|${CONTINENTAL})|${ONE_CHAPTER_BOOK}${SP}${VERSES_ONLY})(?![\p{L}\p{N}])`,
@@ -94,7 +107,39 @@ export interface Reading {
   end: number;
   /** The source prints a verse per line rather than one paragraph. */
   linePerVerse: boolean;
+  /** How the source sets the text: its paragraphs and line breaks. */
+  layout: ReadingBlock[];
   text: string;
+}
+
+/** One paragraph or stanza of a reading: the lines between two blank lines. */
+export interface ReadingBlock {
+  lines: number;
+  words: number;
+  /** The `<br>` the block ends its lines with, as written; null when it has none. */
+  lineBreak: string | null;
+}
+
+const LINE_BREAK = /<br\s*\/?>/i;
+
+/** The paragraphs and stanzas of a reading, from its lines as written. */
+export function readingLayout(lines: string[]): ReadingBlock[] {
+  const blocks: ReadingBlock[] = [];
+  let open: ReadingBlock | null = null;
+  for (const line of lines) {
+    if (!line.trim()) {
+      open = null;
+      continue;
+    }
+    if (!open) {
+      open = { lines: 0, words: 0, lineBreak: null };
+      blocks.push(open);
+    }
+    open.lines++;
+    open.words += words(plainText(line)).length;
+    open.lineBreak ??= line.match(LINE_BREAK)?.[0] ?? null;
+  }
+  return blocks;
 }
 
 const READING_END = /^\s*(?:#{1,6}\s|<span\b|(?:-{3,}|\*{3,})\s*$)/;
@@ -113,15 +158,75 @@ export function readingAfter(lines: string[], citation: string, line: number): R
     if (lines[i].trim()) end = i + 1;
   }
   const text = lines.slice(start, end).filter((l) => l.trim());
-  return { citation, start, end, linePerVerse: text.length > 1, text: text.join(' ') };
+  return {
+    citation,
+    start,
+    end,
+    linePerVerse: text.length > 1,
+    layout: readingLayout(lines.slice(start, end)),
+    text: text.join(' '),
+  };
 }
 
 const escapeMarkdown = (text: string) => text.replace(/([\\*_`])/g, '\\$1');
 
-/** Verses as an italic reading block, a verse per line when the document had one. */
-export function formatReading(verses: string[], linePerVerse: boolean): string {
-  const lines = verses.map((v) => escapeMarkdown(v.replace(/\s+/g, ' ').trim()));
-  return `*${lines.join(linePerVerse ? '\n' : ' ')}*`;
+/** The share of the words that lies before each cut: `[0, …, 1]`, one entry more than `sizes`. */
+function shares(sizes: number[]): number[] {
+  const total = sizes.reduce((sum, n) => sum + n, 0);
+  let sum = 0;
+  return [0, ...sizes.map((n) => (total ? (sum += n) / total : 1))];
+}
+
+/**
+ * How many of `count` verses are printed by the end of each block. A block
+ * ends at the verse boundary nearest to where it ends in `weights`, the same
+ * passage in the language of the layout; a block never ends inside a verse.
+ */
+function blockEnds(layout: ReadingBlock[], weights: string[], count: number): number[] {
+  const blockAt = shares(layout.map((b) => b.words));
+  const verseAt = shares(weights.map((w) => words(w).length));
+  let from = 0;
+  return layout.map((_, i) => {
+    if (i === layout.length - 1) return count;
+    let nearest = from;
+    for (let k = from; k < verseAt.length; k++) {
+      if (Math.abs(verseAt[k] - blockAt[i + 1]) < Math.abs(verseAt[nearest] - blockAt[i + 1])) nearest = k;
+    }
+    from = nearest;
+    // The two Bibles may count the passage's verses differently.
+    return weights.length === count ? nearest : Math.round((nearest * count) / weights.length);
+  });
+}
+
+/**
+ * Verses as an italic reading, set like `layout`: the same paragraphs and
+ * stanzas, a verse (and each poetic line of it) per line where the document
+ * breaks lines (with its `<br>` when it uses one), a paragraph otherwise. An
+ * empty layout is one paragraph.
+ *
+ * `weights` is the passage verse by verse in the language of the layout, when
+ * `verses` is in another: it says which verses each paragraph holds.
+ */
+export function formatReading(verses: string[], layout: ReadingBlock[], weights: string[] = verses): string {
+  // A verse of poetry keeps its own lines, as the Bible breaks them.
+  const text = verses.map((v) =>
+    v
+      .split('\n')
+      .map((line) => escapeMarkdown(line.replace(/\s+/g, ' ').trim()))
+      .filter(Boolean),
+  );
+  const blocks = layout.length ? layout : [{ lines: 1, words: 0, lineBreak: null }];
+  const ends = blockEnds(blocks, weights, text.length);
+  const out: string[] = [];
+  let from = 0;
+  blocks.forEach((block, i) => {
+    const part = text.slice(from, ends[i]);
+    from = Math.max(from, ends[i]);
+    if (part.length === 0) return;
+    const separator = block.lineBreak ? ` ${block.lineBreak}\n` : block.lines > 1 ? '\n' : ' ';
+    out.push(`*${part.flat().join(separator)}*`);
+  });
+  return out.join('\n\n');
 }
 
 /** Official text for inside a quotation: one line, Markdown escaped. */
@@ -150,6 +255,8 @@ export interface QuotedText {
   plain: string;
   /** A reading printed a verse per line. */
   linePerVerse: boolean;
+  /** A reading's paragraphs and line breaks. */
+  layout: ReadingBlock[];
 }
 
 // Closing mark → the opening marks it closes, for English, Croatian, German,
@@ -188,7 +295,7 @@ function isCitationLine(line: string, citation: string): boolean {
 
 function quoted(text: string, from: number, to: number, kind: QuotedText['kind'], linePerVerse = false): QuotedText {
   const raw = text.slice(from, to);
-  return { kind, from, to, raw, plain: plainText(raw), linePerVerse };
+  return { kind, from, to, raw, plain: plainText(raw), linePerVerse, layout: readingLayout(raw.split('\n')) };
 }
 
 /**
@@ -332,6 +439,23 @@ export function similarity(a: string, b: string): number {
     }
   }
   return (2 * shared) / (wa.length + wb.length);
+}
+
+/** How much of `part`'s words `whole` has, from 0 to 1: a quotation of a few words from a long verse scores high. */
+export function coverage(part: string, whole: string): number {
+  const words = (text: string) => text.toLowerCase().match(/\p{L}+/gu) ?? [];
+  const pool = new Map<string, number>();
+  for (const w of words(whole)) pool.set(w, (pool.get(w) ?? 0) + 1);
+  const quoted = words(part);
+  let found = 0;
+  for (const w of quoted) {
+    const left = pool.get(w) ?? 0;
+    if (left > 0) {
+      found++;
+      pool.set(w, left - 1);
+    }
+  }
+  return quoted.length ? found / quoted.length : 0;
 }
 
 /** The same words in the same order, whatever the spacing. */

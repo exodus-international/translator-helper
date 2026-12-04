@@ -50,7 +50,29 @@ describe('resolvePassage (bible-api data)', { skip }, async () => {
 
   test('ok: a verse list renders with the language list separator', async () => {
     assert.equal((await resolve('Dan 13:1-9, 15-18', de)).rendered, 'Dan 13,1-9.15-18')
-    assert.equal((await resolve('Rom 8:28; 30', hr)).rendered, 'Rim 8,28. 30')
+    assert.equal((await resolve('Rom 8:28; 30', hr)).rendered, 'Rim 8,28.30')
+  })
+
+  // As the teams wrote DAY 07 of Advent 2026 by hand.
+  test('ok: a range into the next chapter stays one range, in every language', async () => {
+    const ref = 'Matthew 9:35–10:1, 5a, 6-8'
+    assert.equal((await resolve(ref, en)).rendered, 'Matt 9:35-10:1, 5a, 6-8')
+    assert.equal((await resolve(ref, hr)).rendered, 'Mt 9,35-10,1.5a.6-8')
+    assert.equal((await resolve(ref, de)).rendered, 'Mt 9,35-10,1.5a.6-8')
+    assert.equal((await resolve(ref, t('hu'))).rendered, 'Mt 9,35–10,1.5a.6-8')
+    assert.equal((await resolve(ref, t('sk'))).rendered, 'Mt 9,35–10,1.5a.6–8')
+    assert.equal((await resolve('Genesis 1:1-2:3', hr)).rendered, 'Post 1,1-2,3')
+    assert.equal((await resolve('John 3:16-5:2', hr)).rendered, 'Iv 3,16-5,2')
+    assert.equal((await resolve('Gen 1-2', hr)).rendered, 'Post 1-2')
+  })
+
+  test('ok: a verse_tag in Slovak names the book and keeps plain hyphens', async () => {
+    const sk = t('sk')
+    const r = await resolve('Matthew 4:18-22', sk)
+    assert.equal(r.rendered, 'Mt 4,18–22')
+    assert.equal(r.tag, 'Matúš 4,18-22')
+    assert.equal((await resolve('Matúš 4,18-22', sk)).rendered, 'Mt 4,18–22')
+    assert.equal((await resolve('Matthew 4:18-22', hr)).tag, undefined)
   })
 
   test('partial: verses past the end of the chapter are noted', async () => {
@@ -141,6 +163,8 @@ describe('resolvePassage (bible-api data)', { skip }, async () => {
     const r = await resolve('John 3:16', hr, { ...DEFAULT_INCLUDE, source: true })
     assert.equal(r.source?.rendered, 'John 3:16')
     assert.ok(r.source?.text?.startsWith('For God so loved the world'))
+    // AI translation lays a reading out by these verses.
+    assert.deepEqual(r.source?.verses?.map((v) => v.id), ['JHN.3.16'])
   })
 
   test('validateReference normalizes to the source convention', async () => {
@@ -158,6 +182,11 @@ describe('resolvePassage (bible-api data)', { skip }, async () => {
       ],
     )
   })
+  test('a part of a verse cited alone stays apart from the verses before it', async () => {
+    assert.equal((await resolve('Luke 1:46-48, 49b', hr)).rendered, 'Lk 1,46-48.49b')
+    assert.equal((await resolve('Luke 1:80; 2:1b', hr)).rendered, 'Lk 1,80; 2,1b')
+  })
+
   test('refuses a passage longer than a citation', async () => {
     const r = await resolve('Ps 1-150', t('sar-hr'))
     assert.equal(r.status, 'out_of_range')
@@ -175,5 +204,56 @@ describe('resolvePassage (bible-api data)', { skip }, async () => {
     const over = await resolvePassage(index, 'John 3', t('sar-hr'), DEFAULT_INCLUDE, budget)
     assert.equal(over.status, 'out_of_range')
     assert.deepEqual(over.notes, ['Too many verses in one request.'])
+  })
+  // The second reading, in the target's own numbering, reads chapters the first did not.
+  const counting = () => {
+    let reads = 0
+    const chapterText = index.chapterText.bind(index)
+    const spy = Object.assign(Object.create(index), {
+      chapterText: (bookId: string, chapter: number) => {
+        reads++
+        return chapterText(bookId, chapter)
+      },
+    }) as typeof index
+    return { spy, reads: () => reads }
+  }
+  const NATIVE: Include = { ...DEFAULT_INCLUDE, native: true }
+
+  test('a reference refused for its size is not read again in the target numbering', async () => {
+    const { spy, reads } = counting()
+    const r = await resolvePassage(spy, 'Ps 1-150', t('sar-hr'), NATIVE)
+    assert.equal(r.status, 'out_of_range')
+    assert.equal(reads(), 0)
+  })
+
+  test('the target-numbering reading reads at most 30 chapters across all the books of a reference', async () => {
+    const list = (book: string) => `${book} ${Array.from({ length: 20 }, (_, i) => `${i + 1}:1`).join(', ')}`
+    const ref = `${list('Gen')}; ${list('Exod')}`
+    const plain = counting()
+    await resolvePassage(plain.spy, ref, t('sar-hr'), DEFAULT_INCLUDE)
+    const both = counting()
+    await resolvePassage(both.spy, ref, t('sar-hr'), NATIVE)
+    assert.ok(both.reads() - plain.reads() <= 30, `${both.reads() - plain.reads()} chapters read`)
+  })
+
+  test('the target-numbering reading is charged before its chapters are read', async () => {
+    const first = new VerseBudget(1000)
+    await resolvePassage(index, 'Ps 51:3-6', t('sar-hr'), DEFAULT_INCLUDE, first)
+    const cost = 1000 - first.remaining
+    const { spy, reads } = counting()
+    const budget = new VerseBudget(cost)
+    await resolvePassage(spy, 'Ps 51:3-6', t('sar-hr'), NATIVE, budget)
+    assert.equal(budget.refused, true)
+    const mainOnly = counting()
+    await resolvePassage(mainOnly.spy, 'Ps 51:3-6', t('sar-hr'), DEFAULT_INCLUDE, new VerseBudget(cost))
+    assert.equal(reads(), mainOnly.reads())
+  })
+
+  test('a chapter only the target numbering has is charged before it is read', async () => {
+    const { spy, reads } = counting()
+    const budget = new VerseBudget(0)
+    await resolvePassage(spy, 'Joel 4', t('sar-hr'), NATIVE, budget)
+    assert.equal(budget.refused, true)
+    assert.equal(reads(), 0)
   })
 })

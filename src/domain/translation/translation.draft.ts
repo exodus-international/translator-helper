@@ -33,7 +33,13 @@ export async function draftTranslation(
   request: z.output<typeof translateDocumentSchema>,
   language: { id: string; code: string; name: string; translationInstructions: string | null },
   deps: DraftDeps = defaultDeps,
-): Promise<{ translatedContent: string; notices: string[] }> {
+): Promise<{
+  translatedContent: string;
+  /** About Scripture, for the Scripture check to list. */
+  notices: string[];
+  /** About standard translations the draft could not use as they are. */
+  standardNotices: string[];
+}> {
   const isMarkdown = promptFormatFor(request.originalFilename) === 'markdown';
   const scripture = isMarkdown ? await deps.prepareScripture(request.sourceContent, language.code) : null;
   const standard = scripture
@@ -60,9 +66,9 @@ export async function draftTranslation(
     standardPrompt: standard?.prompt,
   });
 
-  if (!scripture || !standard) return { translatedContent: draft, notices: [] };
+  if (!scripture || !standard) return { translatedContent: draft, notices: [], standardNotices: [] };
   // Filled in the reverse order they were taken out: standard translations, then Scripture.
   const filled = standard.restore(draft);
   const { content: translatedContent, notices } = scripture.restore(filled.content);
-  return { translatedContent, notices: [...filled.notices, ...notices] };
+  return { translatedContent, notices, standardNotices: filled.notices };
 }
