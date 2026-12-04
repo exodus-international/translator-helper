@@ -7,16 +7,20 @@ import { usePathname } from 'next/navigation';
 
 export const SUPPORT_URL = 'https://exodus90.atlassian.net/servicedesk/customer/portal/1';
 
-const APP_ORIGIN = 'https://exodus-translations.ff0000.cz';
 const BUG_REPORT_FORM = 'https://exodus90.atlassian.net/servicedesk/customer/portal/1/group/1/create/10009';
 
 /**
- * Pre-fills the service-desk ticket with the page the reporter was on.
- * `pathname` starts with a slash, so it is resolved against the origin, not
- * appended to it: appending gave `…ff0000.cz//documents`.
+ * Pre-fills the service-desk ticket with the page the reporter was on, on this
+ * environment's own origin, so a bug from staging doesn't claim production.
+ * The origin comes from NEXT_PUBLIC_APP_URL rather than `window.location`
+ * because these links also render on the server. `pathname` is resolved
+ * against the origin, not appended to it: appending gave `…ff0000.cz//documents`.
  */
-export function bugReportUrl(pathname: string) {
-  const page = new URL(pathname.replace(/^\/+/, '/'), APP_ORIGIN).toString();
+export function bugReportUrl(
+  pathname: string,
+  origin = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
+) {
+  const page = new URL(pathname.replace(/^\/+/, '/'), origin).toString();
   return `${BUG_REPORT_FORM}?customfield_10043=${encodeURIComponent(page)}`;
 }
 
