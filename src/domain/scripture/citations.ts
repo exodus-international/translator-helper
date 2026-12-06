@@ -116,11 +116,25 @@ export interface Reading {
 export interface ReadingBlock {
   lines: number;
   words: number;
+  /** Each line as a reader sees it: where the block breaks its lines, and on which words. */
+  text: string[];
   /** The `<br>` the block ends its lines with, as written; null when it has none. */
   lineBreak: string | null;
 }
 
+type LineEnd = 'stop' | 'pause' | 'comma' | 'none';
+
 const LINE_BREAK = /<br\s*\/?>/i;
+const CLOSING_MARKS = /["'“”„‘’‚»«)\]\s]+$/u;
+
+/** The punctuation a piece of text ends with, closing quotation marks aside. */
+function lineEnd(text: string): LineEnd {
+  const bare = text.replace(CLOSING_MARKS, '');
+  if (/[.!?…]$/.test(bare)) return 'stop';
+  if (/[;:]$/.test(bare)) return 'pause';
+  if (/[,–—-]$/.test(bare)) return 'comma';
+  return 'none';
+}
 
 /** The paragraphs and stanzas of a reading, from its lines as written. */
 export function readingLayout(lines: string[]): ReadingBlock[] {
@@ -132,11 +146,13 @@ export function readingLayout(lines: string[]): ReadingBlock[] {
       continue;
     }
     if (!open) {
-      open = { lines: 0, words: 0, lineBreak: null };
+      open = { lines: 0, words: 0, text: [], lineBreak: null };
       blocks.push(open);
     }
+    const plain = plainText(line);
     open.lines++;
-    open.words += words(plainText(line)).length;
+    open.words += words(plain).length;
+    open.text.push(plain);
     open.lineBreak ??= line.match(LINE_BREAK)?.[0] ?? null;
   }
   return blocks;
@@ -198,35 +214,282 @@ function blockEnds(layout: ReadingBlock[], weights: string[], count: number): nu
   });
 }
 
+// ─── Breaking a reading into the document's lines ────────
+
+const STRENGTH: Record<LineEnd, number> = { none: 0, comma: 1, pause: 2, stop: 3 };
+// Costs are in words: a place this much worse is taken only when it lies that
+// many words nearer to where the document breaks its own line.
+const MISSING_PUNCTUATION = 6;
+const INSIDE_CLAUSE = 3;
+const WEAKER_OR_STRONGER = 0.5;
+const POETIC_LINE = 0.25;
+const AFTER_SHORT_WORD = 3;
+const BEFORE_SHORT_WORD = -1;
+const LONE_WORD = 4;
+const STANZA_INSIDE_CLAUSE = 6;
+const isShortWord = (word: string | undefined) => !!word && /^\p{L}{1,2}$/u.test(word);
+
+interface Words {
+  tokens: string[];
+  /** The punctuation after each word. */
+  ends: LineEnd[];
+  /** The word ends a verse. */
+  verseEnd: boolean[];
+  /** The word ends one of the Bible's own poetic lines. */
+  poeticEnd: boolean[];
+  /** The words of each verse. */
+  verseWords: number[];
+}
+
+/** Verses, each given as its poetic lines, as one run of words. */
+function wordsOf(verses: string[][]): Words {
+  const out: Words = { tokens: [], ends: [], verseEnd: [], poeticEnd: [], verseWords: [] };
+  for (const verse of verses) {
+    const before = out.tokens.length;
+    for (const line of verse) {
+      const start = out.tokens.length;
+      for (const word of line.split(' ').filter(Boolean)) {
+        out.tokens.push(word);
+        out.ends.push(lineEnd(word));
+        out.verseEnd.push(false);
+        out.poeticEnd.push(false);
+      }
+      if (out.tokens.length > start) out.poeticEnd[out.tokens.length - 1] = true;
+    }
+    if (out.tokens.length > before) out.verseEnd[out.tokens.length - 1] = true;
+    out.verseWords.push(out.tokens.length - before);
+  }
+  return out;
+}
+
+/** A line the document ends: with which punctuation, how many words it has, and whether it closes a stanza. */
+interface Line {
+  end: LineEnd;
+  words: number;
+  closesStanza: boolean;
+}
+
+/**
+ * What it costs to end `line` after word `at`. A verse end is always a good
+ * place; punctuation is good where the document has punctuation too. Inside a
+ * clause a line ends only where the document's does, and then before a short
+ * word ("a", "i", "na") rather than after one. A stanza never ends inside a
+ * clause when it can end after one.
+ */
+function breakCost(line: Line, text: Words, at: number): number {
+  if (text.verseEnd[at]) return 0;
+  const found = text.ends[at];
+  const stanza = line.closesStanza && STRENGTH[found] < STRENGTH.pause ? STANZA_INSIDE_CLAUSE : 0;
+  if (text.poeticEnd[at]) return POETIC_LINE + stanza;
+  if (found === 'none') {
+    const base = line.end === 'none' ? INSIDE_CLAUSE : MISSING_PUNCTUATION;
+    const before = isShortWord(text.tokens[at]) ? AFTER_SHORT_WORD : 0;
+    const after = isShortWord(text.tokens[at + 1]) ? BEFORE_SHORT_WORD : 0;
+    return base + before + after + stanza;
+  }
+  return WEAKER_OR_STRONGER * Math.abs(STRENGTH[found] - Math.max(STRENGTH[line.end], 1)) + stanza;
+}
+
+/**
+ * The words on `lines.length` lines. Line `j` ends as near to `ideal[j]`
+ * words from the start as the text has a fit place to end one; the last line
+ * takes the rest. Every line gets a word; the words and their order stay.
+ */
+function breakLines(text: Words, lines: Line[], ideal: number[]): string[] {
+  const { tokens } = text;
+  const size = tokens.length;
+  const cuts = lines.length - 1;
+  if (cuts <= 0) return size ? [tokens.join(' ')] : [];
+  // A line of one word where the document's line has several reads as a mistake.
+  const lone = (line: number, length: number) => (length === 1 && lines[line].words > 2 ? LONE_WORD : 0);
+
+  // best[j][c]: the least cost of the first j + 1 cuts when cut j has c words before it.
+  const best: number[][] = [];
+  const from: number[][] = [];
+  for (let j = 0; j < cuts; j++) {
+    best.push(new Array<number>(size + 1).fill(Infinity));
+    from.push(new Array<number>(size + 1).fill(0));
+    // The cheapest earlier cut that leaves this line two words or more.
+    let longer = Infinity;
+    let longerAt = 0;
+    for (let c = j + 1; c <= size - (cuts - j); c++) {
+      let least = lone(0, c);
+      let leastAt = 0;
+      if (j > 0) {
+        if (c >= 2 && best[j - 1][c - 2] < longer) {
+          longer = best[j - 1][c - 2];
+          longerAt = c - 2;
+        }
+        const oneWord = best[j - 1][c - 1] + lone(j, 1);
+        least = Math.min(longer, oneWord);
+        leastAt = longer <= oneWord ? longerAt : c - 1;
+      }
+      best[j][c] = least + Math.abs(c - ideal[j]) + breakCost(lines[j], text, c - 1);
+      from[j][c] = leastAt;
+    }
+  }
+  let at = cuts;
+  let least = Infinity;
+  for (let c = cuts; c < size; c++) {
+    const cost = best[cuts - 1][c] + lone(cuts, size - c);
+    if (cost < least) {
+      least = cost;
+      at = c;
+    }
+  }
+  const ends: number[] = [];
+  for (let j = cuts - 1; j >= 0; j--) {
+    ends.unshift(at);
+    at = from[j][at];
+  }
+  const out: string[] = [];
+  let start = 0;
+  for (const end of [...ends, size]) {
+    out.push(tokens.slice(start, end).join(' '));
+    start = end;
+  }
+  return out;
+}
+
+// Past this many cells the table costs more than the alignment is worth.
+const MAX_ALIGN_CELLS = 2_000_000;
+// Fewer shared words than this and the lines are another text, or another language.
+const MIN_ALIGNED = 0.5;
+
+/**
+ * How many words of `passage` lie before the end of each line but the last,
+ * found by matching the lines' words to the passage's in order. A document may
+ * print a verse in part ("7bc") or leave verses out; its lines still end where
+ * their own last words stand in the passage. Null when the lines are not the
+ * passage's text.
+ */
+function lineEndsIn(lineText: string[], passage: string[]): number[] | null {
+  const lineWords = lineText.map((line) => words(line));
+  const a = lineWords.flat();
+  const b = passage.flatMap((verse) => words(verse));
+  if (a.length === 0 || b.length === 0 || (a.length + 1) * (b.length + 1) > MAX_ALIGN_CELLS) return null;
+
+  // Longest common subsequence, filled from the end so the walk runs forwards.
+  const width = b.length + 1;
+  const lcs = new Uint16Array((a.length + 1) * width);
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      lcs[i * width + j] = a[i] === b[j] ? lcs[(i + 1) * width + j + 1] + 1 : Math.max(lcs[(i + 1) * width + j], lcs[i * width + j + 1]);
+    }
+  }
+  if (lcs[0] / a.length < MIN_ALIGNED) return null;
+  const matched = new Array<number>(a.length).fill(-1);
+  for (let i = 0, j = 0; i < a.length && j < b.length; ) {
+    if (a[i] === b[j]) matched[i++] = j++;
+    else if (lcs[(i + 1) * width + j] >= lcs[i * width + j + 1]) i++;
+    else j++;
+  }
+
+  const out: number[] = [];
+  let end = 0;
+  for (const line of lineWords.slice(0, -1)) {
+    end += line.length;
+    // The passage's words up to the line's last matched word, and from the next line's first.
+    let before = end - 1;
+    while (before >= 0 && matched[before] < 0) before--;
+    let after = end;
+    while (after < a.length && matched[after] < 0) after++;
+    const low = before >= 0 ? matched[before] + 1 : 0;
+    const high = after < a.length ? matched[after] : b.length;
+    out.push(before === end - 1 ? low : after === end ? high : (low + high) / 2);
+  }
+  return out;
+}
+
+/**
+ * Where a place in `weights` falls among the target's words, `count` words
+ * into it. Verses are the fixed points: two thirds into the second verse of
+ * `weights` is two thirds into the second verse of the target, however the two
+ * languages differ in length.
+ */
+function wordAt(count: number, weights: number[], verseWords: number[]): number {
+  const total = verseWords.reduce((sum, n) => sum + n, 0);
+  const weight = weights.reduce((sum, n) => sum + n, 0);
+  if (weights.length !== verseWords.length) return weight ? (count / weight) * total : total;
+  let before = 0;
+  let weightBefore = 0;
+  for (let i = 0; i < verseWords.length; i++) {
+    if (count <= weightBefore + weights[i] || i === verseWords.length - 1) {
+      return before + (weights[i] > 0 ? Math.min((count - weightBefore) / weights[i], 1) : 1) * verseWords[i];
+    }
+    before += verseWords[i];
+    weightBefore += weights[i];
+  }
+  return total;
+}
+
+/**
+ * The verses on the lines of `layout`, block by block. The whole reading is
+ * broken at once, so a stanza may end inside a verse where the document's does.
+ * When the text has fewer words than the document has lines, each block keeps
+ * whole verses and as many lines as its words allow.
+ */
+function linesLike(verses: string[][], layout: ReadingBlock[], weights: string[]): string[][] {
+  const all = wordsOf(verses);
+  const lineCount = layout.reduce((sum, b) => sum + b.lines, 0);
+  if (all.tokens.length >= lineCount) {
+    const lines: Line[] = layout.flatMap((b) =>
+      Array.from({ length: b.lines }, (_, i) => ({
+        end: lineEnd(b.text[i] ?? ''),
+        words: words(b.text[i] ?? '').length || 1,
+        closesStanza: i === b.lines - 1,
+      })),
+    );
+    const weightWords = weights.map((w) => words(w).length);
+    // Where each line ends in the passage: by its words when the lines are the passage's text, by its length otherwise.
+    const byWords = lineEndsIn(layout.flatMap((b) => Array.from({ length: b.lines }, (_, i) => b.text[i] ?? '')), weights);
+    const total = weightWords.reduce((sum, n) => sum + n, 0);
+    const byLength = shares(lines.map((l) => l.words))
+      .slice(1, -1)
+      .map((share) => share * total);
+    const ideal = (byWords ?? byLength).map((count) => wordAt(count, weightWords, all.verseWords));
+    const broken = breakLines(all, lines, ideal);
+    let at = 0;
+    return layout.map((b) => broken.slice(at, (at += b.lines)));
+  }
+  const ends = blockEnds(layout, weights, verses.length);
+  let from = 0;
+  return layout.map((block, i) => {
+    const to = Math.max(from, ends[i]);
+    const part = wordsOf(verses.slice(from, to));
+    from = to;
+    const count = Math.min(block.lines, part.tokens.length);
+    const lines: Line[] = Array.from({ length: count }, () => ({ end: 'none', words: 1, closesStanza: false }));
+    return breakLines(
+      part,
+      lines,
+      lines.slice(1).map((_, j) => ((j + 1) * part.tokens.length) / count),
+    );
+  });
+}
+
 /**
  * Verses as an italic reading, set like `layout`: the same paragraphs and
- * stanzas, a verse (and each poetic line of it) per line where the document
- * breaks lines (with its `<br>` when it uses one), a paragraph otherwise. An
- * empty layout is one paragraph.
+ * stanzas, and in each as many lines as the document has there, with its
+ * `<br>` when it uses one. The editor pairs source and translation line by
+ * line, so a filled reading follows the lines of the text it stands beside
+ * rather than the Bible's own. An empty layout is one paragraph.
  *
  * `weights` is the passage verse by verse in the language of the layout, when
- * `verses` is in another: it says which verses each paragraph holds.
+ * `verses` is in another: it says where in the passage each line ends.
  */
 export function formatReading(verses: string[], layout: ReadingBlock[], weights: string[] = verses): string {
-  // A verse of poetry keeps its own lines, as the Bible breaks them.
+  // A verse of poetry keeps its own lines, as the Bible breaks them: a line of the reading ends there when it can.
   const text = verses.map((v) =>
     v
       .split('\n')
       .map((line) => escapeMarkdown(line.replace(/\s+/g, ' ').trim()))
       .filter(Boolean),
   );
-  const blocks = layout.length ? layout : [{ lines: 1, words: 0, lineBreak: null }];
-  const ends = blockEnds(blocks, weights, text.length);
-  const out: string[] = [];
-  let from = 0;
-  blocks.forEach((block, i) => {
-    const part = text.slice(from, ends[i]);
-    from = Math.max(from, ends[i]);
-    if (part.length === 0) return;
-    const separator = block.lineBreak ? ` ${block.lineBreak}\n` : block.lines > 1 ? '\n' : ' ';
-    out.push(`*${part.flat().join(separator)}*`);
-  });
-  return out.join('\n\n');
+  const blocks: ReadingBlock[] = layout.length ? layout : [{ lines: 1, words: 0, text: [], lineBreak: null }];
+  return linesLike(text, blocks, weights)
+    .flatMap((lines, i) => (lines.length ? [`*${lines.join(blocks[i].lineBreak ? ` ${blocks[i].lineBreak}\n` : '\n')}*`] : []))
+    .join('\n\n');
 }
 
 /** Official text for inside a quotation: one line, Markdown escaped. */

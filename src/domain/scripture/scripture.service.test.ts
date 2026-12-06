@@ -165,7 +165,9 @@ test('prepareScripture inserts the whole passage for a shortened reading and say
   const { lookup } = fromTable(API);
   const scripture = await prepareScripture(shortened, 'hr', lookup);
   const { content, notices } = scripture.restore(scripture.content);
-  assert.ok(content.includes(JAMES_HR.join('\n')));
+  // Every verse of the passage, on the three lines the shortened reading has.
+  assert.ok(content.replace(/\n/g, ' ').includes(JAMES_HR.join(' ')));
+  assert.match(content, /\*Braćo moja[^\n]*\n[^\n]*\n[^\n]*razliku\*/);
   assert.ok(notices[0].startsWith('James 2:1-4: the English reading is shortened or from another translation.'));
 });
 
@@ -443,7 +445,7 @@ He determines the number of the stars,*
     ref,
     status: 'ok',
     rendered,
-    verses: english.map((_, i) => ({ text: `${rendered} v${i + 1}.` })),
+    verses: english.map((_, i) => ({ text: `${rendered} verš ${i + 1} začíná, verš ${i + 1} končí.` })),
     source: { text: english.join(' '), verses: english.map((text) => ({ text })) },
   });
   const { lookup } = fromTable({
@@ -453,8 +455,16 @@ He determines the number of the stars,*
   const scripture = await prepareScripture(source, 'cs', lookup);
   const { content } = scripture.restore(scripture.content);
 
-  assert.ok(content.includes('*Ž 147,1-4 v1. <br>\nŽ 147,1-4 v2.*\n\n*Ž 147,1-4 v3. <br>\nŽ 147,1-4 v4.*\n\n---'));
-  assert.ok(content.includes('*Iz 30,19-20.23 v1. Iz 30,19-20.23 v2.*\n\n*Iz 30,19-20.23 v3.*'));
+  // The psalm's first verse is two lines in the source, so it is two lines here.
+  const verse = (rendered: string, n: number) => `${rendered} verš ${n} začíná, verš ${n} končí.`;
+  const psalmVerse = (n: number) => verse('Ž 147,1-4', n);
+  const isaiahVerse = (n: number) => verse('Iz 30,19-20.23', n);
+  assert.ok(
+    content.includes(
+      `*Ž 147,1-4 verš 1 začíná, <br>\nverš 1 končí. <br>\n${psalmVerse(2)}*\n\n*${psalmVerse(3)} <br>\n${psalmVerse(4)}*\n\n---`,
+    ),
+  );
+  assert.ok(content.includes(`*${isaiahVerse(1)} ${isaiahVerse(2)}*\n\n*${isaiahVerse(3)}*`));
 });
 
 // "Psalm 51:3-6" in a lectionary is RSV-CE's 51:1-4; the Bible reads it both ways.
