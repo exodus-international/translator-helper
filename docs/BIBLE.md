@@ -51,7 +51,7 @@ language and role.
 | In the English source | In the translation |
 |---|---|
 | `verse_tag: James 1:21-24` | `verse_tag: Jak 1,21-24` |
-| The text under `# A Reading from …`, which is the `verse_tag` passage | The official text, a verse per line when the source has one |
+| The text under `# A Reading from …`, which is the `verse_tag` passage | The official text, in the stanzas and lines of the source, with its `<br>` |
 | A citation line followed by the reading (`<span …>James 5:11-13</span>`, then the italic text) | The citation and the official text |
 | A citation anywhere in the text (`(John 3:16)`, `— Psalm 46:10`) | The citation as that Bible writes it (`Iv 3,16`, `Ps 46,11`) |
 | A quotation of the whole passage beside a citation (`"Be still, and know that I am God." — Psalm 46:10`) | The official text inside the quotation marks |

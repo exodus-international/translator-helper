@@ -1,3 +1,9 @@
+## [1.6.4](https://github.com/exodus-international/translator-helper/compare/v1.6.3...v1.6.4) (2026-12-07)
+
+
+### Bug Fixes
+
+* **scripture:** set a filled reading on the lines of the source ([#355](https://github.com/exodus-international/translator-helper/issues/355)) ([af7652d](https://github.com/exodus-international/translator-helper/commit/af7652df3b3b3e9c173eff58bc50cd5726396be7)), closes [#354](https://github.com/exodus-international/translator-helper/issues/354)
 ## [1.6.3](https://github.com/exodus-international/translator-helper/compare/v1.6.2...v1.6.3) (2026-12-04)
 
 
