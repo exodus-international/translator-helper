@@ -120,6 +120,7 @@ interface CodeEditorProps {
   className?: string;
   currentLine?: number;
   highlightLine?: number;
+  comparison?: { ranges: readonly { from: number; to: number }[]; side: 'original' | 'current' };
   language?: string;
   suggestions?: SuggestionWithUser[];
   onSuggestionClick?: (suggestion: SuggestionWithUser) => void;
@@ -157,6 +158,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     className,
     currentLine,
     highlightLine,
+    comparison,
     language = 'markdown',
     suggestions = [],
     onSuggestionClick,
@@ -194,6 +196,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   };
 
   const languageCompartment = useRef(new Compartment()).current;
+  const comparisonCompartment = useRef(new Compartment()).current;
   const readOnlyCompartment = useRef(new Compartment()).current;
   const placeholderCompartment = useRef(new Compartment()).current;
   const lintCompartment = useRef(new Compartment()).current;
@@ -277,6 +280,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       readOnlyCompartment.of(readOnlyExtensions(readOnly)),
       placeholderCompartment.of(placeholder ? placeholderExtension(placeholder) : []),
       highlightLineField,
+      comparisonCompartment.of([]),
       suggestionExtension((suggestion) => callbacks.current.onSuggestionClick?.(suggestion)),
       scriptureCompartment.of([]),
       lintCompartment.of(
@@ -348,6 +352,17 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       selection: { anchor: Math.min(view.state.selection.main.anchor, value.length) },
     });
   }, [value]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const marks = comparison?.ranges
+      .filter(({ from, to }) => from < to && to <= view.state.doc.length)
+      .map(({ from, to }) => Decoration.mark({ class: `review-change-${comparison.side}` }).range(from, to));
+    view.dispatch({
+      effects: comparisonCompartment.reconfigure(marks?.length ? EditorView.decorations.of(Decoration.set(marks)) : []),
+    });
+  }, [comparison, comparisonCompartment, value]);
 
   useEffect(() => {
     viewRef.current?.dispatch({ effects: setLintContext.of({ source: sourceContent, isSource }) });

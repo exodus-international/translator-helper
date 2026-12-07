@@ -13,7 +13,7 @@ import { isRefusal } from '@/lib/action-refusal';
 import { cn } from '@/lib/utils';
 import { DocumentStatus } from '@/generated/prisma/enums';
 import { Menu as DropdownMenuPrimitive } from '@base-ui/react/menu';
-import { AlertCircle, ArrowRight, ChevronDown } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check, ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import * as React from 'react';
 import { toast } from 'sonner';
@@ -43,6 +43,9 @@ interface StatusDropdownProps {
   onReviewRequested?: () => void; // Called instead of direct transition when moving to PENDING_REVIEW
   allowedStatuses?: DocumentStatus[]; // For future permission filtering
   disabled?: boolean;
+  /** Expose the approval transition as the primary action in AI review. */
+  primaryApproval?: boolean;
+  approvalHintId?: string;
   openSuggestionsCount?: number;
   /** The server action behind a move; a test hands in a fake. */
   changeStatus?: typeof updateDocumentVersionStatusAction;
@@ -59,6 +62,8 @@ export function StatusDropdown({
   onReviewRequested,
   allowedStatuses,
   disabled = false,
+  primaryApproval = false,
+  approvalHintId,
   openSuggestionsCount = 0,
   changeStatus = updateDocumentVersionStatusAction,
 }: StatusDropdownProps) {
@@ -193,6 +198,25 @@ export function StatusDropdown({
       releaseTransition(versionId);
     }
   };
+
+  if (primaryApproval) {
+    return (
+      <Button
+        aria-describedby={approvalHintId}
+        disabled={
+          disabled ||
+          loading ||
+          !canChangeStatus ||
+          openSuggestionsCount > 0 ||
+          !availableStatuses.includes(DocumentStatus.APPROVED)
+        }
+        onClick={() => handleStatusChange(DocumentStatus.APPROVED)}
+      >
+        <Check data-icon="inline-start" />
+        {loading ? 'Approving…' : 'Approve translation'}
+      </Button>
+    );
+  }
 
   const translatorCannotChangeDeployedDocumentStatus =
     user.role === 'USER' && displayedStatus === DocumentStatus.DEPLOYED;
