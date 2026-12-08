@@ -29,6 +29,9 @@ import type { AnalyticsEvent, AnalyticsProperties } from '@/lib/analytics';
 import { clearDraft, readDraft, writeDraft, type Draft, type DraftStorage } from './editor-draft';
 import { isRefusal } from '@/lib/action-refusal';
 
+/** Standard translation notes shown one toast each after an AI draft; the rest are counted. */
+const MAX_STANDARD_NOTICES = 3;
+
 // ─── Types ───────────────────────────────────────────────────
 
 export type LoadingKey =
@@ -409,6 +412,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
           sourceContent: config.sourceContent,
           currentTranslation: before || undefined,
           originalFilename: config.originalFilename ?? undefined,
+          documentId: config.documentId,
         });
         // A whole document takes the model tens of seconds and the pane stays
         // editable the entire time. Whoever kept translating while they waited
@@ -421,7 +425,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
           deps.notify.warning('Your edits were kept -- the AI draft would have replaced them. Ask for it again to use it.');
           return;
         }
-        const { notices } = result;
+        const { notices, standardNotices } = result;
         set({ content: result.translatedContent, scriptureNotices: notices, ...removeLoading(get(), 'aiTranslate') });
         track('ai_translate_triggered', { overwrite: before.trim().length > 0 });
         deps.notify.success('AI translation generated successfully!');
@@ -429,6 +433,16 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
         if (notices.length === 1) deps.notify.warning(notices[0]!);
         else if (notices.length > 1) {
           deps.notify.warning(`${notices.length} Scripture notes need checking. They are listed in the Scripture check.`);
+        }
+        // Standard translations the draft could not use as they are, or the model mishandled.
+        for (const notice of standardNotices.slice(0, MAX_STANDARD_NOTICES)) deps.notify.warning(notice);
+        if (standardNotices.length > MAX_STANDARD_NOTICES) {
+          const more = standardNotices.length - MAX_STANDARD_NOTICES;
+          deps.notify.warning(
+            more === 1
+              ? '1 more note on standard translations needs checking.'
+              : `${more} more notes on standard translations need checking.`,
+          );
         }
       } catch (error: any) {
         set(removeLoading(get(), 'aiTranslate'));

@@ -69,7 +69,7 @@ function fakeDeps(overrides: Partial<EditorStoreDeps> = {}) {
     getProjectReviewers: record('getProjectReviewers', async () => []),
     listTranslationProjectMembers: record('listTranslationProjectMembers', async () => []),
     deleteDocument: record('deleteDocument', async () => ({})),
-    translateDocument: record('translateDocument', async () => ({ translatedContent: 'AI draft', notices: [] })),
+    translateDocument: record('translateDocument', async () => ({ translatedContent: 'AI draft', notices: [], standardNotices: [] })),
     getAudioTranscriptState: record('getAudioTranscriptState', async () => 'generated' as const),
     notify: {
       success: (message: string) => toasts.push({ fn: 'success', args: [message] }),
@@ -326,8 +326,16 @@ describe('translateWithAi', () => {
     assert.equal(store.getState().content, 'AI draft');
   });
 
+  it('names the document, so its project’s standard translations are used', async () => {
+    const { deps, calls } = fakeDeps();
+    const store = createEditorStore(CONFIG, deps);
+    await store.getState().translateWithAi();
+    const request = calls.find((call) => call.fn === 'translateDocument')!.args[0] as { documentId?: string };
+    assert.equal(request.documentId, 'doc-1');
+  });
+
   it('keeps what was typed while the model was working instead of replacing it', async () => {
-    const model = deferred<{ translatedContent: string; notices: string[] }>();
+    const model = deferred<{ translatedContent: string; notices: string[]; standardNotices: string[] }>();
     const { deps, toasts } = fakeDeps({
       translateDocument: (() => model.promise) as unknown as EditorStoreDeps['translateDocument'],
     });
@@ -336,7 +344,7 @@ describe('translateWithAi', () => {
     const drafting = store.getState().translateWithAi();
     await settle();
     store.getState().setContent('first draft, kept typing');
-    model.resolve({ translatedContent: 'AI draft', notices: [] });
+    model.resolve({ translatedContent: 'AI draft', notices: [], standardNotices: [] });
     await drafting;
 
     assert.equal(store.getState().content, 'first draft, kept typing');
@@ -347,7 +355,7 @@ describe('translateWithAi', () => {
   it('keeps the Scripture notes of a draft for the Scripture check, and says so once', async () => {
     const notices = ['A', 'B', 'C', 'D', 'E'].map((n) => `${n} 1:1: not in the Bible API`);
     const { deps, toasts } = fakeDeps({
-      translateDocument: (async () => ({ translatedContent: 'AI draft', notices })) as EditorStoreDeps['translateDocument'],
+      translateDocument: (async () => ({ translatedContent: 'AI draft', notices, standardNotices: [] })) as EditorStoreDeps['translateDocument'],
     });
     const store = createEditorStore(CONFIG, deps);
     await store.getState().translateWithAi();
@@ -360,6 +368,25 @@ describe('translateWithAi', () => {
     );
     assert.deepEqual(store.getState().scriptureNotices, notices);
     store.getState().dismissScriptureNotices();
+    assert.deepEqual(store.getState().scriptureNotices, []);
+  });
+
+  it('warns about standard translations the draft could not use as they are, a few at a time', async () => {
+    const standardNotices = ['A', 'B', 'C', 'D', 'E'].map((n) => `The AI dropped the standard translation of "${n}".`);
+    const { deps, toasts } = fakeDeps({
+      translateDocument: (async () => ({ translatedContent: 'AI draft', notices: [], standardNotices })) as EditorStoreDeps['translateDocument'],
+    });
+    const store = createEditorStore(CONFIG, deps);
+    await store.getState().translateWithAi();
+    assert.deepEqual(
+      toasts.map((t) => [t.fn, t.args[0]]),
+      [
+        ['success', 'AI translation generated successfully!'],
+        ...standardNotices.slice(0, 3).map((n) => ['warning', n]),
+        ['warning', '2 more notes on standard translations need checking.'],
+      ],
+    );
+    // Not the Scripture check's to list.
     assert.deepEqual(store.getState().scriptureNotices, []);
   });
 
