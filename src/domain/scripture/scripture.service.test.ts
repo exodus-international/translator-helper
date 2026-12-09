@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { findCitations } from './citations';
 import {
   applyVerseTag,
   findReadings,
@@ -164,7 +165,9 @@ test('prepareScripture inserts the whole passage for a shortened reading and say
   const { lookup } = fromTable(API);
   const scripture = await prepareScripture(shortened, 'hr', lookup);
   const { content, notices } = scripture.restore(scripture.content);
-  assert.ok(content.includes(JAMES_HR.join('\n')));
+  // Every verse of the passage, on the three lines the shortened reading has.
+  assert.ok(content.replace(/\n/g, ' ').includes(JAMES_HR.join(' ')));
+  assert.match(content, /\*Braćo moja[^\n]*\n[^\n]*\n[^\n]*razliku\*/);
   assert.ok(notices[0].startsWith('James 2:1-4: the English reading is shortened or from another translation.'));
 });
 
@@ -225,6 +228,39 @@ test('prepareScripture finds citations of one-chapter books', async () => {
   const scripture = await prepareScripture('As Jude 5 and Philemon 4-7, 10 say. Day 9 at 5:30.\n', 'hr', lookup);
   assert.deepEqual(calls[0].refs, ['Jude 5', 'Philemon 4-7, 10']);
   assert.equal(scripture.restore(scripture.content).content, 'As Jd 5 and Flm 4-7.10 say. Day 9 at 5:30.\n');
+});
+
+test('prepareScripture finds the citations the editor check finds: en dashes, non-ASCII book names', async () => {
+  const source = [
+    'See Hebrews 2:14 – 15, Žid 4:12 and Jude 5–7. Day 9 at 5:30.',
+    '',
+    '<span style="display:block;color:#CC0000;">Ézéchiel 36:26</span>',
+    '',
+    '*A new heart I will give you.*',
+    '',
+  ].join('\n');
+  const { lookup, calls } = fromTable({
+    'Hebrews 2:14 – 15': { ref: 'Hebrews 2:14 – 15', status: 'ok', rendered: 'Heb 2,14-15', verses: [{ text: 'Budući da djeca.' }] },
+    'Žid 4:12': { ref: 'Žid 4:12', status: 'ok', rendered: 'Heb 4,12', verses: [{ text: 'Živa je riječ Božja.' }] },
+    'Jude 5–7': { ref: 'Jude 5–7', status: 'ok', rendered: 'Jd 5-7', verses: [{ text: 'Podsjetiti vas hoću.' }] },
+    'Ézéchiel 36:26': { ref: 'Ézéchiel 36:26', status: 'ok', rendered: 'Ez 36,26', verses: [{ text: 'Dat ću vam novo srce.' }] },
+  });
+  const scripture = await prepareScripture(source, 'hr', lookup);
+
+  // The reading's citation comes first, then the inline ones in order: the same set the check resolves.
+  assert.deepEqual(new Set(calls[0].refs), new Set(findCitations(source).map((c) => c.text)));
+  assert.deepEqual(calls[0].refs, ['Ézéchiel 36:26', 'Hebrews 2:14 – 15', 'Žid 4:12', 'Jude 5–7']);
+  assert.equal(
+    scripture.restore(scripture.content).content,
+    [
+      'See Heb 2,14-15, Heb 4,12 and Jd 5-7. Day 9 at 5:30.',
+      '',
+      '<span style="display:block;color:#CC0000;">Ez 36,26</span>',
+      '',
+      '*Dat ću vam novo srce.*',
+      '',
+    ].join('\n'),
+  );
 });
 
 test('prepareScripture swaps a quotation of the whole passage for the official text', async () => {
@@ -381,4 +417,128 @@ test('prepareScripture does not look for a reading by its text when the language
   });
   assert.equal(searched, 0);
   assert.deepEqual(scripture.restore('draft'), { content: 'draft', notices: [] });
+});
+
+test('prepareScripture sets a reading in the paragraphs and line breaks of the source', async () => {
+  const psalm = ['Praise the Lord! For it is good to sing praises to our God;', 'The Lord builds up Jerusalem;', 'He heals the brokenhearted,', 'He determines the number of the stars,'];
+  const isaiah = ['Yes, O people in Zion, you shall weep no more.', 'And your ears shall hear a word behind you.', 'And he will give rain for the seed.'];
+  const source = `# Responsorial Psalm
+<span style="display:block;color:#CC0000;" data-read="false">Psalm 147:1-4</span>
+
+*Praise the Lord! <br>
+For it is good to sing praises to our God; <br>
+The Lord builds up Jerusalem;*
+
+*He heals the brokenhearted, <br>
+He determines the number of the stars,*
+
+---
+
+# A Reading from the Book of the Prophet Isaiah
+<span style="display:block;color:#CC0000;" data-read="false">Isaiah 30:19-20, 23</span>
+
+*${isaiah[0]} ${isaiah[1]}*
+
+*${isaiah[2]}*
+`;
+  const passage = (ref: string, rendered: string, english: string[]): PassageResult => ({
+    ref,
+    status: 'ok',
+    rendered,
+    verses: english.map((_, i) => ({ text: `${rendered} verš ${i + 1} začíná, verš ${i + 1} končí.` })),
+    source: { text: english.join(' '), verses: english.map((text) => ({ text })) },
+  });
+  const { lookup } = fromTable({
+    'Psalm 147:1-4': passage('Psalm 147:1-4', 'Ž 147,1-4', psalm),
+    'Isaiah 30:19-20, 23': passage('Isaiah 30:19-20, 23', 'Iz 30,19-20.23', isaiah),
+  });
+  const scripture = await prepareScripture(source, 'cs', lookup);
+  const { content } = scripture.restore(scripture.content);
+
+  // The psalm's first verse is two lines in the source, so it is two lines here.
+  const verse = (rendered: string, n: number) => `${rendered} verš ${n} začíná, verš ${n} končí.`;
+  const psalmVerse = (n: number) => verse('Ž 147,1-4', n);
+  const isaiahVerse = (n: number) => verse('Iz 30,19-20.23', n);
+  assert.ok(
+    content.includes(
+      `*Ž 147,1-4 verš 1 začíná, <br>\nverš 1 končí. <br>\n${psalmVerse(2)}*\n\n*${psalmVerse(3)} <br>\n${psalmVerse(4)}*\n\n---`,
+    ),
+  );
+  assert.ok(content.includes(`*${isaiahVerse(1)} ${isaiahVerse(2)}*\n\n*${isaiahVerse(3)}*`));
+});
+
+// "Psalm 51:3-6" in a lectionary is RSV-CE's 51:1-4; the Bible reads it both ways.
+const PSALM_RSV = 'Have mercy on me, O God, according to thy steadfast love.';
+const PSALM_LATER = 'For I know my transgressions, and my sin is ever before me.';
+const PSALM_51: PassageResult = {
+  ref: 'Psalm 51:3-6',
+  status: 'ok',
+  rendered: 'Ps 51,5-8',
+  verses: [{ text: 'Grešan se rodih.' }],
+  source: { text: PSALM_LATER },
+  native: {
+    ref: 'Psalm 51:3-6',
+    status: 'ok',
+    rendered: 'Ps 51,3-6',
+    verses: [{ text: 'Smiluj mi se, Bože, po milosrđu svojem.' }],
+    source: { text: PSALM_RSV },
+  },
+};
+
+test('a lectionary psalm is read in the numbering its quoted text is', async () => {
+  const { lookup } = fromTable({ 'Psalm 51:3-6': PSALM_51 });
+  const source = `---\ntitle: T\nverse_tag: Psalm 51:3-6\n---\n\n# A Reading from the Book of Psalms\n\n*${PSALM_RSV}*\n`;
+  const scripture = await prepareScripture(source, 'hr', lookup);
+  const { content, notices } = scripture.restore(scripture.content);
+  assert.match(content, /verse_tag: Ps 51,3-6/);
+  assert.match(content, /Smiluj mi se/);
+  assert.deepEqual(notices, []);
+});
+
+test('with nothing quoted, a citation the two numberings read apart is RSV-CE, with a notice', async () => {
+  const { lookup } = fromTable({ 'Psalm 51:3-6': PSALM_51 });
+  const scripture = await prepareScripture('As Psalm 51:3-6 says.\n', 'hr', lookup);
+  const { content, notices } = scripture.restore(scripture.content);
+  assert.equal(content, 'As Ps 51,5-8 says.\n');
+  assert.equal(notices.length, 1);
+  assert.match(notices[0]!, /Psalm 51:3-6: with RSV-CE numbering this is Ps 51,5-8, but the Bible's own numbering makes it Ps 51,3-6/);
+});
+
+test('readings the model moves out of order go back where the source has them, with a notice', async () => {
+  const source = [
+    '<span style="display:block;color:#CC0000;">**FIRST READING**</span><br>',
+    '<span style="display:block;color:#CC0000;">Isaiah 40:1</span>',
+    '',
+    '*Comfort, comfort my people, says your God.*',
+    '',
+    '<span style="display:block;color:#CC0000;">**GOSPEL**</span><br>',
+    '<span style="display:block;color:#CC0000;">Mark 1:3</span>',
+    '',
+    '*Prepare the way of the Lord, make his paths straight.*',
+    '',
+  ].join('\n');
+  const { lookup } = fromTable({
+    'Isaiah 40:1': {
+      ref: 'Isaiah 40:1',
+      status: 'ok',
+      rendered: 'Iz 40,1',
+      verses: [{ text: 'Tješite, tješite moj narod.' }],
+      source: { text: 'Comfort, comfort my people, says your God.' },
+    },
+    'Mark 1:3': {
+      ref: 'Mark 1:3',
+      status: 'ok',
+      rendered: 'Mk 1,3',
+      verses: [{ text: 'Pripravite put Gospodnji.' }],
+      source: { text: 'Prepare the way of the Lord, make his paths straight.' },
+    },
+  });
+  const scripture = await prepareScripture(source, 'hr', lookup);
+  const [first, second] = scripture.content.match(/^\{\{bible:\d+\}\}$/gm) ?? [];
+  assert.ok(first && second);
+  const swapped = scripture.content.replace(first, '@@').replace(second, first).replace('@@', second);
+  const { content, notices } = scripture.restore(swapped);
+  assert.ok(content.indexOf('Tješite') < content.indexOf('GOSPEL'));
+  assert.ok(content.indexOf('Pripravite') > content.indexOf('GOSPEL'));
+  assert.match(notices.join('\n'), /moved the readings out of order/);
 });

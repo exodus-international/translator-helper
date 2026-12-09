@@ -73,6 +73,13 @@ export function ScriptureCheckCard({ open, onOpenChange }: { open: boolean; onOp
   const host = useScriptureHost();
   const content = useEditorStore((s) => s.content);
   const setContent = useEditorStore((s) => s.setContent);
+  const draftNotices = useEditorStore((s) => s.scriptureNotices);
+  const dismissDraftNotices = useEditorStore((s) => s.dismissScriptureNotices);
+  // A new AI draft with notes opens the card on them.
+  useEffect(() => {
+    if (draftNotices.length) onOpenChange(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the notes change
+  }, [draftNotices]);
   const [chatOpen, setChatOpen] = useState(false);
   // `unchecked`: citations the Bible did not answer for, so the list is not the whole story.
   const [analysis, setAnalysis] = useState<{ key: string; items: CheckItem[]; unchecked: number }>();
@@ -104,7 +111,7 @@ export function ScriptureCheckCard({ open, onOpenChange }: { open: boolean; onOp
       }
       if (cancelled) return;
       const untagged = missingVerseTagItem(content, sourceReading);
-      const items = buildCheckItems({ text: content, citations, results, sourceRendered });
+      const items = buildCheckItems({ text: content, citations, results, sourceRendered, sourceTag: sourceReading });
       setAnalysis({
         key: `${translation}\u0000${content}`,
         items: untagged ? [untagged, ...items] : items,
@@ -182,7 +189,7 @@ export function ScriptureCheckCard({ open, onOpenChange }: { open: boolean; onOp
       () => toast.error('Open the Edit tab to insert the passage.'),
     );
 
-  const attention = items.filter(needsAttention).length;
+  const attention = items.filter(needsAttention).length + draftNotices.length;
 
   return (
     <Card className="gap-0 overflow-hidden rounded-lg py-0 shadow-none">
@@ -206,6 +213,24 @@ export function ScriptureCheckCard({ open, onOpenChange }: { open: boolean; onOp
           </span>
         </CollapsibleTrigger>
         <CollapsibleContent className="border-t">
+          {draftNotices.length > 0 && (
+            <section aria-label="Notes from the AI draft" className="flex flex-col gap-1.5 border-b px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-foreground">From the AI draft</span>
+                <Button variant="ghost" size="xs" onClick={dismissDraftNotices}>
+                  Dismiss
+                </Button>
+              </div>
+              <ul className="flex flex-col gap-1">
+                {draftNotices.map((notice) => (
+                  <li key={notice} className="flex gap-2 text-[11px] leading-relaxed text-muted-foreground">
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-warning" aria-hidden />
+                    <span className="min-w-0">{notice}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <ScriptureCheck
             state={state}
             items={items}

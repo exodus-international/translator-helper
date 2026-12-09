@@ -7,10 +7,12 @@ import {
   findQuotedText,
   formatInlineQuote,
   formatReading,
+  readingLayout,
   plainText,
   untaggedReading,
   type Citation,
 } from './citations';
+import { tagStyle } from '@/domain/bible/lib/render';
 
 const texts = (text: string) => findCitations(text).map((c) => c.text);
 
@@ -20,6 +22,12 @@ test('English citations, with ranges, lists and continuations', () => {
   assert.deepEqual(texts('Song of Songs 2:10 and John 3:16-4:2'), ['Song of Songs 2:10', 'John 3:16-4:2']);
   assert.deepEqual(texts('I John 4:8 and Ps. 23:1'), ['I John 4:8', 'Ps. 23:1']);
   assert.deepEqual(texts('verse 18a: Luke 1:18a'), ['Luke 1:18a']);
+});
+
+test('every book name a Slovak verse_tag is written with is a citation', () => {
+  for (const name of Object.values(tagStyle('sk').names)) {
+    assert.deepEqual(texts(`verse_tag: ${name} 2,1-4`), [`${name} 2,1-4`]);
+  }
 });
 
 test('a continuation that starts the next book is left to it', () => {
@@ -142,8 +150,9 @@ test('a quotation too far from the citation is not its text', () => {
 });
 
 test('readings and quotations are written as Markdown', () => {
-  assert.equal(formatReading(['A *b*.', 'C  d.'], true), '*A \\*b\\*.\nC d.*');
-  assert.equal(formatReading(['A.', 'B.'], false), '*A. B.*');
+  assert.equal(formatReading(['A *b*.', 'C  d.'], readingLayout(['*x', 'y*'])), '*A \\*b\\*.\nC d.*');
+  assert.equal(formatReading(['A.', 'B.'], readingLayout(['*x y*'])), '*A. B.*');
+  assert.equal(formatReading(['A.', 'B.'], []), '*A. B.*');
   assert.equal(formatInlineQuote(['A_b', 'c.']), 'A\\_b c.');
   assert.equal(plainText('*A \\*b\\* <br> c*'), 'A *b* c');
 });
@@ -185,4 +194,97 @@ test('untaggedReading is the one "A Reading" text of a day whose verse_tag is em
   assert.equal(untaggedReading(`---\nverse_tag: Romans 8:35-39\n---\n${body}`), null);
   assert.equal(untaggedReading(`${body}\n# A Reading from Exodus\n\n*More*\n`), null);
   assert.equal(untaggedReading('# A Reading from Romans\n\nNot italic.\n'), null);
+});
+
+test('a reading keeps the paragraphs of the document', () => {
+  const layout = readingLayout(['*One two three four. Five six.*', '', '*Seven eight nine ten.*']);
+  const english = ['One two three four.', 'Five six.', 'Seven eight nine ten.'];
+  assert.equal(formatReading(['Jedna.', 'Dva.', 'Tři.'], layout, english), '*Jedna. Dva.*\n\n*Tři.*');
+});
+
+test('a reading keeps the stanzas and <br> line breaks of the document', () => {
+  const layout = readingLayout([
+    '*Praise the Lord! <br>',
+    'For it is good to sing. <br>',
+    'The Lord builds up Jerusalem.*',
+    '',
+    '*He heals the brokenhearted, <br>',
+    'he gives them names.*',
+  ]);
+  const english = ['Praise the Lord! For it is good to sing.', 'The Lord builds up Jerusalem.', 'He heals the brokenhearted,', 'he gives them names.'];
+  assert.equal(
+    formatReading(['A.', 'B.', 'C.', 'D.'], layout, english),
+    '*A. <br>\nB.*\n\n*C. <br>\nD.*',
+  );
+});
+
+test('a psalm breaks at the poetic lines of the Bible when the document has as many', () => {
+  const layout = readingLayout([
+    '*Praise the Lord! <br>',
+    'For it is good to sing. <br>',
+    'The Lord builds up Jerusalem; <br>',
+    'he gathers the outcasts.*',
+  ]);
+  const verses = ['Aleluja!\nJer je lijepo svirati.', 'Gospod gradi Jeruzalem;\nokuplja raspršene.'];
+  assert.equal(
+    formatReading(verses, layout),
+    '*Aleluja! <br>\nJer je lijepo svirati. <br>\nGospod gradi Jeruzalem; <br>\nokuplja raspršene.*',
+  );
+  assert.equal(formatReading(verses, readingLayout(['*Praise the Lord. The Lord builds.*'])), '*Aleluja! Jer je lijepo svirati. Gospod gradi Jeruzalem; okuplja raspršene.*');
+});
+
+test('a reading has the lines of the document, not those of the Bible', () => {
+  // The document breaks the first verse in two and leaves the second whole; the Bible breaks both.
+  const layout = readingLayout(['*Praise the Lord! <br>', 'For it is good to sing. <br>', 'The Lord builds up Jerusalem.*']);
+  const verses = ['Aleluja!\nJer je lijepo svirati.', 'Gospod gradi Jeruzalem;\nokuplja raspršene.'];
+  const english = ['Praise the Lord! For it is good to sing.', 'The Lord builds up Jerusalem.'];
+  assert.equal(
+    formatReading(verses, layout, english),
+    '*Aleluja! <br>\nJer je lijepo svirati. <br>\nGospod gradi Jeruzalem; okuplja raspršene.*',
+  );
+});
+
+test('a verse the Bible keeps on one line is broken where the document breaks it', () => {
+  const layout = readingLayout([
+    '*Make me to know your ways, O Lord; <br>',
+    'teach me your paths. <br>',
+    'Good and upright is the Lord; <br>',
+    'therefore he instructs sinners in the way.*',
+  ]);
+  const verses = ['Dej mi poznat svoje cesty, Hospodine, uč mě chodit po svých stezkách.', 'Hospodin je dobrotivý, přímý, proto ukazuje hříšným cestu.'];
+  const english = ['Make me to know thy ways, O Lord; teach me thy paths.', 'Good and upright is the Lord; therefore he instructs sinners in the way.'];
+  assert.equal(
+    formatReading(verses, layout, english),
+    '*Dej mi poznat svoje cesty, Hospodine, <br>\nuč mě chodit po svých stezkách. <br>\nHospodin je dobrotivý, přímý, <br>\nproto ukazuje hříšným cestu.*',
+  );
+});
+
+test('a reading has no more lines than the document, however many verses it holds', () => {
+  const layout = readingLayout(['*In those days a decree went out; <br>', 'and all went to be enrolled.*']);
+  assert.equal(formatReading(['První.', 'Druhý.', 'Třetí.', 'Čtvrtý.'], layout), '*První. Druhý. <br>\nTřetí. Čtvrtý.*');
+});
+
+test('a line ends at punctuation, and inside a clause before a short word rather than after it', () => {
+  const layout = readingLayout(['*The calf and the lion together <br>', 'and a little child shall lead them.*']);
+  assert.equal(
+    formatReading(['Tele a lvíče budou spolu a malý hoch je bude vodit.'], layout),
+    '*Tele a lvíče budou spolu <br>\na malý hoch je bude vodit.*',
+  );
+});
+
+test('a stanza ends inside a verse where the document ends it there', () => {
+  const layout = readingLayout(['*One two three four.*', '', '*Five six seven eight. Nine ten eleven twelve.*']);
+  const english = ['One two three four. Five six seven eight.', 'Nine ten eleven twelve.'];
+  assert.equal(formatReading(['První věta. Druhá věta.', 'Třetí věta.'], layout, english), '*První věta.*\n\n*Druhá věta. Třetí věta.*');
+});
+
+test('a paragraph break inside a verse moves to the nearest verse boundary', () => {
+  const layout = readingLayout(['*One two three four five.*', '', '*Six. Seven eight nine ten.*']);
+  assert.equal(formatReading(['A.', 'B.'], layout, ['One two three four five six.', 'Seven eight nine ten.']), '*A.*\n\n*B.*');
+});
+
+test('a reading whose Bibles count the verses differently still fills every paragraph once', () => {
+  const layout = readingLayout(['*One two.*', '', '*Three four.*']);
+  assert.equal(formatReading(['A.', 'B.', 'C.', 'D.'], layout, ['One two.', 'Three four.']), '*A. B.*\n\n*C. D.*');
+  assert.equal(formatReading(['A.'], layout, ['One two.', 'Three four.']), '*A.*');
 });
