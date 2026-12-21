@@ -85,6 +85,20 @@ describe('prepare', () => {
     assert.equal(searchKey('Đakon: »Ljubav je strpljiva«!'), 'djakon ljubav je strpljiva');
   });
 
+  it('merges chapters that share a number instead of creating duplicate rows', () => {
+    const file = parseTranslationFile(fixture('rsvce-en.json'));
+    const psalms = file.books.find((b) => b.usfm === 'PSA')!;
+    const original = psalms.chapters[0]!;
+    psalms.chapters.push({ ...original, verses: original.verses.map((v) => ({ ...v, text: `${v.text} (second copy)` })) });
+
+    const prepared = prepareTranslation(file, resolveMeta('rsvce-en', {}));
+    const book = prepared.books.find((b) => b.usfm === 'PSA')!;
+    const chapter = original.number;
+    assert.equal(book.verses.filter((v) => v.chapter === chapter).length, original.verses.length);
+    assert.equal(book.chapterVerseCounts[chapter - 1], original.verses.length);
+    assert.match(prepared.warnings.join('\n'), /PSA \d+ appears more than once/);
+  });
+
   it('turns unmappable chapters into rows before map rows', () => {
     const rows = prepareDeclarations({
       translation: 'x-hr',
@@ -148,5 +162,56 @@ describe('a Bible that lacks a book', () => {
     assert.equal(r.status, 'book_not_in_translation');
     assert.equal(r.text, undefined);
     assert.equal((await resolvePassage(partial, 'John 3:16', partial.findTranslation('hr')!, DEFAULT_INCLUDE)).status, 'ok');
+  });
+});
+
+describe('a Bible whose book names are in Cyrillic', () => {
+  const book = (usfm: string, name: string, abbreviation: string, testament: 'old' | 'new') => ({
+    usfm,
+    name,
+    shortName: name,
+    abbreviation,
+    slug: usfm.toLowerCase(),
+    testament,
+    chapters: [{ number: 1, verses: [{ number: 1, text: 'Текст першого вірша.' }] }],
+  });
+  const ukrainian = prepareTranslation(
+    parseTranslationFile(
+      JSON.stringify({
+        code: 'khm-uk',
+        books: [
+          book('1SA', 'Перша книга Самуїла', '1 Сам', 'old'),
+          book('JHN', 'Євангелія від Івана', 'Ів', 'new'),
+          book('1CO', 'Перше послання до Корінтян', '1 Кор', 'new'),
+          book('2CO', 'Друге послання до Корінтян', '2 Кор', 'new'),
+        ],
+      }),
+    ),
+    resolveMeta('khm-uk', { name: 'Святе Письмо (Хоменко)' }),
+  );
+  const withUkrainian = memoryBible([source, target, ukrainian]);
+  const uk = withUkrainian.findTranslation('uk')!;
+
+  it('resolves each book by its own name', () => {
+    assert.equal(withUkrainian.resolveBook('Ів', uk), 'JHN');
+    assert.equal(withUkrainian.resolveBook('Ів.', uk), 'JHN');
+    assert.equal(withUkrainian.resolveBook('Євангелія від Івана', uk), 'JHN');
+  });
+
+  it('tells the numbered books apart', () => {
+    // All three were the key "1" or "2", so "1 Кор" resolved to 1 Samuel.
+    assert.equal(withUkrainian.resolveBook('1 Сам', uk), '1SA');
+    assert.equal(withUkrainian.resolveBook('1 Кор', uk), '1CO');
+    assert.equal(withUkrainian.resolveBook('2 Кор.', uk), '2CO');
+  });
+
+  it('does not take a bare number or an unknown name for a book', () => {
+    assert.equal(withUkrainian.resolveBook('1', uk), null);
+    assert.equal(withUkrainian.resolveBook('Кор', uk), null);
+  });
+
+  it('still reads English and Croatian names', () => {
+    assert.equal(withUkrainian.resolveBook('John', uk), 'JHN');
+    assert.equal(withUkrainian.resolveBook('Iv', hr), 'JHN');
   });
 });
