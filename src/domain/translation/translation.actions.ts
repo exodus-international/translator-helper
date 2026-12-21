@@ -1,41 +1,56 @@
 'use server';
 
-import { getLanguageById } from '@/domain/language/language.repository';
-import { prepareScripture } from '@/domain/scripture/scripture.service';
+import { DocumentStatus } from '@/generated/prisma/enums';
+import { getMachineTranslation } from '@/domain/auto-translation/auto-translation.repository';
+import { assertCanEditDocumentVersionContent } from '@/domain/document-version/document-version.permissions';
 import { authorize } from '@/lib/authorize';
+import { translateDocument } from './translation.document';
 import { promptFormatFor } from './translation.prompt';
-import { translateWithChatGPT } from './translation.service';
-import { translateDocumentSchema } from './translation.types';
+import { TranslationApiError } from './translation.service';
+import { translateExcerptSchema } from './translation.types';
 
 export async function translateDocumentAction(input: unknown) {
   await authorize('authenticated');
 
-  const validated = translateDocumentSchema.parse(input);
-  const targetLanguage = await getLanguageById(validated.targetLanguageId);
+  const { translatedContent, notices } = await translateDocument(input);
+  return { translatedContent, notices };
+}
 
-  if (!targetLanguage) {
-    throw new Error('Target language not found');
+export async function suggestReviewTranslationAction(input: unknown) {
+  const { user } = await authorize('authenticated');
+  const { versionId, sourceText, guidance } = translateExcerptSchema.parse(input);
+  const { version, isSourceEnglish } = await assertCanEditDocumentVersionContent(versionId, user, { directEdit: true });
+
+  if (
+    isSourceEnglish ||
+    version.status !== DocumentStatus.PENDING_REVIEW ||
+    promptFormatFor(version.document.originalFilename) !== 'markdown'
+  ) {
+    return { ok: false, message: 'Open an AI draft in review to generate an alternative.' } as const;
+  }
+  await authorize({ language: version.languageId, role: 'reviewer' });
+  const draft = await getMachineTranslation(version.id);
+  if (!draft?.machineContent) {
+    return { ok: false, message: 'This translation has no original AI draft.' } as const;
   }
 
-  // Scripture comes from the in-app Bible, not the model: it is swapped for
-  // placeholders here and filled in from the target language's Bible after.
-  const scripture =
-    promptFormatFor(validated.originalFilename) === 'markdown'
-      ? await prepareScripture(validated.sourceContent, targetLanguage.code)
-      : null;
-
-  const draft = await translateWithChatGPT({
-    documentTitle: validated.documentTitle,
-    sourceLanguageName: validated.sourceLanguageName,
-    targetLanguageName: targetLanguage.name,
-    targetLanguageCode: targetLanguage.code,
-    sourceContent: scripture?.content ?? validated.sourceContent,
-    languageInstructions: targetLanguage.translationInstructions ?? '',
-    currentTranslation: validated.currentTranslation,
-    originalFilename: validated.originalFilename,
-    scripturePrompt: scripture?.prompt,
-  });
-
-  const { content: translatedContent, notices } = scripture?.restore(draft) ?? { content: draft, notices: [] };
-  return { translatedContent, notices };
+  try {
+    const { translatedContent, notices, model } = await translateDocument(
+      {
+        documentTitle: version.document.title,
+        sourceLanguageName: 'English',
+        targetLanguageId: version.languageId,
+        sourceContent: sourceText,
+        originalFilename: version.document.originalFilename ?? undefined,
+      },
+      { signal: AbortSignal.timeout(30_000), excerpt: { guidance } },
+    );
+    return { ok: true, text: translatedContent, notices, model } as const;
+  } catch (error) {
+    const busy = error instanceof TranslationApiError && error.status === 429;
+    return {
+      ok: false,
+      message: busy ? 'The translation service is busy. Try again shortly.' : 'Couldn’t generate an alternative. Try again.',
+    } as const;
+  }
 }

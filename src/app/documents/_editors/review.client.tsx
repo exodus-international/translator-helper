@@ -17,12 +17,13 @@ import { ScriptureProvider } from '@/components/editor/scripture-context';
 import type { SourceTranslationViewerHandle } from '@/components/source-translation-viewer';
 import { canReviewClient, isAdminClient } from '@/lib/permissions-client';
 import { SessionUser } from '@/lib/session';
-import { useEditorStore } from '@/lib/stores/editor-provider';
+import { useEditorStore, useEditorStoreApi } from '@/lib/stores/editor-provider';
 import { DocumentStatus } from '@/generated/prisma/enums';
-import { Download, FileCheck, FilePlus } from 'lucide-react';
+import { Download, FileCheck, FilePlus, Save } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { reviewEditControls, type ReviewEditing } from './review-editing';
 
 interface ReviewClientProps {
   document: any;
@@ -38,6 +39,10 @@ interface ReviewClientProps {
   /** Set when this document gets audio; enables the Audio text tab. */
   audioTextVersionId?: string | null;
   initialSuggestions?: any[];
+  /** How a review edits the text in place; see `ReviewEditing`. */
+  reviewEditing?: ReviewEditing;
+  /** The model's draft this text started from, when it did. */
+  machineTranslation?: { content: string; model: string | null } | null;
 }
 
 const isApprovedOrLater = (tv: any) => tv?.status === DocumentStatus.APPROVED || tv?.status === DocumentStatus.DEPLOYED;
@@ -57,9 +62,12 @@ export default function ReviewClient({
   canChangeStatus,
   audioTextVersionId = null,
   initialSuggestions = [],
+  reviewEditing = 'scripture',
+  machineTranslation = null,
 }: ReviewClientProps) {
   useAnalyticsProjectGroup(document?.sourceProject?.id, document?.sourceProject?.name);
   useActiveLanguage(targetLanguage?.code, targetLanguage?.name);
+  const readOnlyAiReview = !!machineTranslation && reviewEditing === 'none';
   const viewerRef = useRef<SourceTranslationViewerHandle>(null);
   const showTranslationEditor = useCallback(() => viewerRef.current?.enterTranslationEditMode(), []);
 
@@ -70,7 +78,7 @@ export default function ReviewClient({
       languageCode={targetLanguage?.code}
       languageName={targetLanguage?.name}
       sourceContent={sourceVersion?.content ?? ''}
-      editable={initialTargetVersion.status === DocumentStatus.PENDING_REVIEW}
+      editable={reviewEditControls(initialTargetVersion.status, reviewEditing).canEdit}
       requestEditor={showTranslationEditor}
     >
       <DocumentEditor
@@ -83,16 +91,19 @@ export default function ReviewClient({
         targetLanguageId={initialTargetVersion.languageId ?? ''}
         user={user}
         canDeploy={canDeploy}
-        canChangeStatus={canChangeStatus}
+        canChangeStatus={canChangeStatus && !readOnlyAiReview}
+        readOnlyReview={readOnlyAiReview}
         audioTextVersionId={audioTextVersionId}
         variant="review"
         targetLanguageName={targetLanguage?.name ?? null}
         canEditSource={(tv) => isAdminClient(user) && !isApprovedOrLater(tv)}
-        canCreateSuggestions={(tv) => canReviewClient(user) && !isApprovedOrLater(tv)}
+        canCreateSuggestions={(tv) => !readOnlyAiReview && canReviewClient(user) && !isApprovedOrLater(tv)}
         disableReopen={(tv) => isApprovedOrLater(tv)}
         reviewConfig={{
-          canEdit: (tv) => tv?.status === DocumentStatus.PENDING_REVIEW,
-          renderEditActions: ({ exitEditMode }) => <ReviewEditActions exitEditMode={exitEditMode} />,
+          canEdit: (tv) => reviewEditControls(tv?.status, reviewEditing).canEdit,
+          showEditButton: (tv) => reviewEditControls(tv?.status, reviewEditing).showEditButton,
+          EditActions: ReviewEditActions,
+          machineTranslation,
         }}
         onEditSuggestion={async (suggestionId, data) => {
           try {
@@ -108,7 +119,7 @@ export default function ReviewClient({
           }
         }}
         hideDetails
-        sidebarActions={<ReviewWorkflowActions document={document} />}
+        sidebarActions={<ReviewWorkflowActions document={document} readOnly={readOnlyAiReview} />}
         sidebarSummary={
           <>
             <AudioStatus
@@ -153,7 +164,7 @@ export default function ReviewClient({
 // under the status field it moves.
 // ──────────────────────────────────────────────────────────────────────
 
-function ReviewWorkflowActions({ document }: { document: any }) {
+function ReviewWorkflowActions({ document, readOnly }: { document: any; readOnly: boolean }) {
   const router = useRouter();
   const targetVersion = useEditorStore((s) => s.targetVersion);
   const content = useEditorStore((s) => s.content);
@@ -198,7 +209,7 @@ function ReviewWorkflowActions({ document }: { document: any }) {
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border bg-card p-3">
-      {targetVersion?.status === DocumentStatus.PENDING_REVIEW && (
+      {!readOnly && targetVersion?.status === DocumentStatus.PENDING_REVIEW && (
         <Button
           size="sm"
           onClick={handleToggleWaitingForFinalLabel}
@@ -234,22 +245,20 @@ function ReviewWorkflowActions({ document }: { document: any }) {
 // ──────────────────────────────────────────────────────────────────────
 
 function ReviewEditActions({ exitEditMode }: { exitEditMode: () => void }) {
-  const targetVersion = useEditorStore((s) => s.targetVersion);
-  const content = useEditorStore((s) => s.content);
-  const setContent = useEditorStore((s) => s.setContent);
-  const setTargetVersion = useEditorStore((s) => s.setTargetVersion);
+  const store = useEditorStoreApi();
   const isAnyLoading = useEditorStore((s) => s.isAnyLoading());
   const [loading, setLoading] = useState(false);
 
   const handleSave = async () => {
-    if (!targetVersion) return;
+    const { targetVersion, content, setTargetVersion } = store.getState();
+    if (!targetVersion || loading) return;
     setLoading(true);
     try {
       const updated = await updateDocumentVersionAction(targetVersion.id, { content });
       setTargetVersion(updated);
       capture('translation_saved', { context: 'review_edit' });
       toast.success('Changes saved successfully!');
-      exitEditMode();
+      if (store.getState().content === content) exitEditMode();
     } catch (error: any) {
       toast.error(error.message || 'Failed to save changes');
     } finally {
@@ -259,17 +268,20 @@ function ReviewEditActions({ exitEditMode }: { exitEditMode: () => void }) {
 
   return (
     <div className="flex gap-2">
-      <Button onClick={handleSave} disabled={loading || isAnyLoading}>
-        Save Changes
-      </Button>
       <Button
         variant="outline"
+        disabled={loading}
         onClick={() => {
-          setContent(targetVersion?.content || '');
+          const { targetVersion, setContent } = store.getState();
+          setContent(targetVersion?.content ?? '');
           exitEditMode();
         }}
       >
         Cancel
+      </Button>
+      <Button onClick={handleSave} disabled={loading || isAnyLoading}>
+        <Save data-icon="inline-start" />
+        {loading ? 'Saving…' : 'Save Changes'}
       </Button>
     </div>
   );

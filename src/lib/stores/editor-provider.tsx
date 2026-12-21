@@ -26,10 +26,14 @@ export function EditorProvider({ children, deps = editorStoreDeps, ...config }: 
   return <EditorStoreContext.Provider value={store}>{children}</EditorStoreContext.Provider>;
 }
 
-export function useEditorStore<T>(selector: (state: EditorStore) => T): T {
+export function useEditorStoreApi(): EditorStoreApi {
   const store = useContext(EditorStoreContext);
   if (!store) {
     throw new Error('useEditorStore must be used within <EditorProvider>');
   }
-  return useStore(store, selector);
+  return store;
+}
+
+export function useEditorStore<T>(selector: (state: EditorStore) => T): T {
+  return useStore(useEditorStoreApi(), selector);
 }

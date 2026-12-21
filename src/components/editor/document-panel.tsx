@@ -36,6 +36,7 @@ export interface DocumentPanelProps {
   isZen: boolean;
   targetLanguageMissing: boolean;
   status: DocumentStatusConfig | null;
+  hideRailComments?: boolean;
   openSuggestionsCount: number;
   onOpenGuide?: () => void;
   onToggleZen?: () => void;
@@ -80,6 +81,7 @@ export function DocumentPanel({
   isZen,
   targetLanguageMissing,
   status,
+  hideRailComments = false,
   openSuggestionsCount,
   onOpenGuide,
   onToggleZen,
@@ -132,23 +134,25 @@ export function DocumentPanel({
               </SidebarMenuButton>
             </SidebarMenuItem>
           )}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip={`${openSuggestionsCount} open ${openSuggestionsCount === 1 ? 'comment' : 'comments'}`}
-              onClick={() => {
-                onViewChange('threads');
-                toggleSidebar();
-              }}
-            >
-              <MessageSquare />
-              <span>Comments</span>
-              {openSuggestionsCount > 0 && (
-                <span className="absolute top-0 right-0 rounded-full bg-primary px-1 text-[10px] leading-4 tabular-nums text-primary-foreground">
-                  {openSuggestionsCount}
-                </span>
-              )}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          {!hideRailComments && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip={`${openSuggestionsCount} open ${openSuggestionsCount === 1 ? 'comment' : 'comments'}`}
+                onClick={() => {
+                  onViewChange('threads');
+                  toggleSidebar();
+                }}
+              >
+                <MessageSquare />
+                <span>Comments</span>
+                {openSuggestionsCount > 0 && (
+                  <span className="absolute top-0 right-0 rounded-full bg-primary px-1 text-[10px] leading-4 tabular-nums text-primary-foreground">
+                    {openSuggestionsCount}
+                  </span>
+                )}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           {scripture && (
             <SidebarMenuItem>
               <SidebarMenuButton

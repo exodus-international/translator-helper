@@ -499,6 +499,19 @@
 
 /* @codemirror/merge ships light-only chunk colours; drive them from the tokens
    so the diff stays legible on a dark page. */
+.review-change-original {
+  background-color: color-mix(in oklab, var(--destructive) 15%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: var(--destructive);
+}
+
+.review-change-current {
+  background-color: color-mix(in oklab, var(--success) 18%, transparent);
+  text-decoration: underline;
+  text-decoration-color: var(--success);
+  text-underline-offset: 0.18em;
+}
+
 .cm-diff .cm-mergeViewEditor:first-child .cm-changedLine,
 .cm-diff .cm-mergeViewEditor:first-child .cm-changedText {
   background-color: var(--cm-removed);

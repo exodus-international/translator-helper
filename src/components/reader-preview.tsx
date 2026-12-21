@@ -1,5 +1,6 @@
 'use client';
 
+import type { Ref } from 'react';
 import { cn } from '@/lib/utils';
 import { MarkdownPreview } from '@/components/markdown-preview';
 
@@ -12,9 +13,17 @@ import { MarkdownPreview } from '@/components/markdown-preview';
  * Announcements and release notes keep plain `MarkdownPreview`; they are tool
  * chrome, not content anyone will read in the reading app.
  */
-export function ReaderPreview({ content, className }: { content: string; className?: string }) {
+export function ReaderPreview({
+  content,
+  className,
+  viewportRef,
+}: {
+  content: string;
+  className?: string;
+  viewportRef?: Ref<HTMLDivElement>;
+}) {
   return (
-    <div className={cn('reader-viewport h-full overflow-y-auto', className)}>
+    <div ref={viewportRef} className={cn('reader-viewport h-full overflow-y-auto', className)}>
       <MarkdownPreview content={content} className="reader prose" />
     </div>
   );
