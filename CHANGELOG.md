@@ -1,3 +1,11 @@
+## [1.6.5](https://github.com/exodus-international/translator-helper/compare/v1.6.4...v1.6.5) (2026-12-21)
+
+
+### Bug Fixes
+
+* **bible:** merge duplicate chapters and add UTT catalog entry ([#335](https://github.com/exodus-international/translator-helper/issues/335)) ([cd2c8ed](https://github.com/exodus-international/translator-helper/commit/cd2c8edf813943ca374d68f92e25dc115c2ed0b5))
+* **bible:** resolve Ukrainian book names and citations ([#333](https://github.com/exodus-international/translator-helper/issues/333)) ([ccf971b](https://github.com/exodus-international/translator-helper/commit/ccf971b7ec1fb66a7ccb01d8523e47c72a8684ec))
+* **feedback:** report bugs from the page's own origin ([#336](https://github.com/exodus-international/translator-helper/issues/336)) ([4a2996e](https://github.com/exodus-international/translator-helper/commit/4a2996ec3f56ddd623899eb4b5c16ce8dc9bb7ab)), closes [#243](https://github.com/exodus-international/translator-helper/issues/243)
 ## [1.6.4](https://github.com/exodus-international/translator-helper/compare/v1.6.3...v1.6.4) (2026-12-07)
 
 
