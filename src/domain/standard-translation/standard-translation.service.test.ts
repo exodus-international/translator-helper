@@ -379,13 +379,30 @@ test('a term warning names the entry as the other warnings do', () => {
   assert.deepEqual(prepared.restore('Moli svaki dan.').notices, ['The AI may not have used the standard term "Hours".']);
 });
 
+test('a standard text inside a sentence breaks lines only where the source does', () => {
+  const glory = entry('Glory be to the Father,\nand to the Son. Amen.', 'Slava Ocu,\ni Sinu. Amen.');
+  const restored = (source: string) => {
+    const prepared = prepare(source, [glory]);
+    return prepared.restore(prepared.content).content;
+  };
+
+  assert.equal(
+    restored('Say “Glory be to the Father, and to the Son. Amen.” and rest.'),
+    'Say “Slava Ocu, i Sinu. Amen.” and rest.',
+  );
+  assert.equal(
+    restored('> Say “Glory be to the Father,\n> and to the Son. Amen.” and rest.'),
+    '> Say “Slava Ocu,\n> i Sinu. Amen.” and rest.',
+  );
+});
+
 test('a pause marker inside an inline standard text goes after it, with a warning', () => {
   const glory = entry('Glory be to the Father,\nand to the Son. Amen.', 'Slava Ocu,\ni Sinu. Amen.', { name: 'Glory Be' });
   const prepared = prepare('Pray: Glory be to the Father, <!-- pause-duration="5s" --> and to the Son. Amen.', [glory]);
 
   assert.equal(prepared.content, 'Pray: {{std:1}}');
   const { content, notices } = prepared.restore('Moli: {{std:1}}');
-  assert.equal(content, 'Moli: Slava Ocu,\ni Sinu. Amen. <!-- pause-duration="5s" -->');
+  assert.equal(content, 'Moli: Slava Ocu, i Sinu. Amen. <!-- pause-duration="5s" -->');
   assert.deepEqual(notices, ['A pause marker inside "Glory Be" was moved to its end; check where it belongs.']);
 });
 
