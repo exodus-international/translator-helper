@@ -258,6 +258,9 @@ sentence, a quotation) and keeps the layout of the place it is used. Inside a se
 ending, it is a *term*: the AI keeps the wording and adapts its form. Scripture always comes from the Bible, never from a
 standard translation. Warnings after the draft say what to check.
 
+A prayer matches however a document breaks its lines, `<br>` included. On one line in the document it stays on one line;
+with any other difference the standard translation's own lines are used, and a warning says that the line count changed.
+
 **In the editor**, the translation highlights standard text: a solid violet highlight where it is used as written, a
 dotted violet underline for a term, and amber where the translation differs from the standard. Hover a highlight for its
 card; **Use standard text** writes the standard wording in, in one undo step. The **Standard translations** card in the
