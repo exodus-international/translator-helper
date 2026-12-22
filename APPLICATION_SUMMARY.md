@@ -28,7 +28,7 @@ The application manages the complete lifecycle of document translations:
   - "Needs Translation" - Documents requiring translation in selected language
   - "Needs Review" - Translations pending review
   - "My Translations" - User's own translation work
-  - "Ready to Deploy" - Approved translations (Deployers only)
+  - "Ready to Deploy" - Approved translations (Deployers, and editors and managers for their own languages)
 - **Language selector**: Filter documents by target language
 - **Folder filter**: Organize documents by folders
 - **Search**: Search documents by title or slug
@@ -97,7 +97,7 @@ The application manages the complete lifecycle of document translations:
   - **Request Final Approval**: Toggle "Waiting for final label" on documents in PENDING_REVIEW status; visible on Kanban board for workflow tracking
   - **Approve**: Mark as approved (status: APPROVED)
   - **Request Changes**: Revert to PENDING_TRANSLATION status
-  - **Deploy** (Deployers only): Change status to DEPLOYED and download file
+  - **Deploy** (the language's editors and managers, and Deployers): Change status to DEPLOYED and download file
 - **Comments system**: View and add comments on translations
 - **Activity log**: Track all changes with user attribution
 
@@ -205,7 +205,7 @@ PENDING_TRANSLATION → PENDING_REVIEW → APPROVED → DEPLOYED
 3. Compares source and translation side-by-side
 4. Adds comments or edits directly
 5. Approves or requests changes
-6. If approved, appears in "Ready to Deploy" (for Deployers)
+6. If approved, appears in "Ready to Deploy" (for the language's editors and managers, and Deployers)
 
 ### Workflow 3: Deploy
 

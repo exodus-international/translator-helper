@@ -128,11 +128,11 @@ export async function previewLanguageAudioAction(id: string, input: unknown): Pr
 /**
  * Instructions are editorial rather than administrative: the people who know
  * how Croatian scripture quotations should read are the Croatian team, not
- * whoever happens to hold the admin flag. A language's Project Manager writes
- * them; admins still can, through the same gate.
+ * whoever happens to hold the admin flag. A language's editors and its manager
+ * write them; admins still can, through the same gate.
  */
 export async function updateLanguageInstructionsAction(id: string, input: unknown) {
-  await authorize({ language: id, role: 'manager' });
+  await authorize({ language: id, role: 'editor' });
 
   const validated = parseInput(updateLanguageInstructionsSchema, input);
   return await updateLanguageInstructions(id, validated.translationInstructions ?? null);

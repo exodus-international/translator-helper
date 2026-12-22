@@ -1,5 +1,6 @@
 import { followContentChange } from '@/domain/suggestion/suggestion.follow';
 import { userBrief } from '@/domain/user/user.select';
+import { canDeployLanguage, type LanguageMembership } from '@/domain/language/language-access';
 import prisma from '@/lib/db';
 import { Prisma } from '@/generated/prisma/client';
 import { DocumentStatus } from '@/generated/prisma/enums';
@@ -13,7 +14,7 @@ import { DocumentStatus } from '@/generated/prisma/enums';
  * already learned this lesson on the documents overview; these lists are the
  * same bug, on a table whose rows are kilobytes each.
  */
-export const assignmentSelect = {
+const assignmentSelect = {
   id: true,
   documentId: true,
   languageId: true,
@@ -292,7 +293,7 @@ export async function getDocumentVersionLanguageAndStatus(
 /**
  * A user's active work: versions where they are the translator or the reviewer,
  * excluding terminal statuses. APPROVED versions are surfaced separately as
- * "Waiting for Deploy" (deployers only) and DEPLOYED work is finished, so
+ * "Waiting for Deploy" (for whoever can deploy the language) and DEPLOYED work is finished, so
  * neither belongs in "My Work".
  */
 export async function getWorkVersionsForUser(userId: string): Promise<VersionAssignment[]> {
@@ -304,6 +305,34 @@ export async function getWorkVersionsForUser(userId: string): Promise<VersionAss
     select: assignmentSelect,
     orderBy: {
       deadline: { sort: 'asc', nulls: 'last' },
+    },
+  });
+}
+
+/**
+ * The deploy queue: approved work waiting to be published, for the people who
+ * can publish it. An administrator sees every language, an editor or manager
+ * sees the ones they hold that role in, and nobody else has a queue at all.
+ */
+export async function getApprovedVersionsToDeploy(viewer: {
+  isAdmin: boolean;
+  memberships: LanguageMembership[];
+}): Promise<VersionAssignment[]> {
+  const deployableLanguageIds = viewer.memberships
+    .map((membership) => membership.languageId)
+    .filter((languageId) => canDeployLanguage(viewer, languageId));
+
+  return prisma.documentVersion.findMany({
+    where: {
+      status: DocumentStatus.APPROVED,
+      language: {
+        isSource: false,
+        ...(viewer.isAdmin ? {} : { id: { in: deployableLanguageIds } }),
+      },
+    },
+    select: assignmentSelect,
+    orderBy: {
+      updatedAt: 'desc',
     },
   });
 }

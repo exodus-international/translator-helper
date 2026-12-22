@@ -8,6 +8,14 @@ Feature: Deploy
   The GitHub calls are answered by a local stand-in. No pull request is ever
   opened and nothing leaves the machine.
 
+  # The seeded translator is an editor in Czech and a translator in Slovak.
+  @translator @business-critical
+  Scenario: An editor is offered deploy in the language they edit
+    Given I open "Ash Wednesday Reflection" in Czech
+    Then its status should be "APPROVED"
+    When I look at the status actions
+    Then deploying should be offered
+
   @admin @business-critical @stubbed
   Scenario: Deploying an approved translation opens and merges a pull request
     Given I open "Day 2 - Discipline of Prayer" in Czech

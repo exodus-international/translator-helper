@@ -62,7 +62,7 @@ interface ProjectDetailClientProps {
   }[];
   /** Resolved server-side from the user's assigned languages and this project's translation projects. */
   initialLanguageId: string;
-  /** Language ids this person may deploy: all of them for an admin, their own for a manager. */
+  /** Language ids this person may deploy: all of them for an admin, else the ones they edit or manage. */
   deployableLanguageIds: string[];
   /** True when the URL named the language, which then outranks the stored choice. */
   languageFromUrl: boolean;
