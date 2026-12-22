@@ -172,6 +172,19 @@ test('the number of an ordinal is wording, in a list or out of it', () => {
   }
 });
 
+test('a draft AI translation filled in on the source’s lines is used', () => {
+  const drafts: Array<[source: string, draft: string, entry: StandardTranslationMatch]> = [
+    ['We start Exodus\n90 today.', 'Počinjemo {{std:1}} danas.', entry('Exodus 90', 'Exodus 90', { fixedForm: true })],
+    ['We all go to Holy\nMass.', 'Svi idemo na {{std:1}}.', entry('Holy Mass', 'misu', { fixedForm: true })],
+    ['We go to Holy\nMass, all of us.', 'Idemo na {{std:1}}, svi mi.', entry('Holy Mass', 'misu', { fixedForm: true })],
+    ['### Morning Prayer', '{{std:1}}', entry('Morning Prayer', 'Ranní\nmodlitba')],
+  ];
+  for (const [source, draft, standard] of drafts) {
+    const { content } = prepareStandardTranslations(source, [standard], { original: source }).restore(draft);
+    assert.deepEqual(check(source, content, [standard]).map((item) => item.state), ['used'], content);
+  }
+});
+
 // ─── Missing ──────────────────────────────────────────────
 
 test('lines with other text are missing', () => {

@@ -257,6 +257,45 @@ test('a match may sit right next to a Scripture placeholder', () => {
   assert.equal(findOccurrences('{{bible:1}} Amen.', [entry('Amen')]).length, 1);
 });
 
+// ─── Addresses and tags ───────────────────────────────────
+
+const ADDRESSES: [where: string, text: string][] = [
+  ['a bare address', 'See https://x.org/amen/list today.'],
+  ['an address without a scheme', 'See www.x.org/amen today.'],
+  ['a link', '[the list](https://x.org/amen/list)'],
+  ['a relative link with brackets', '[the list](/a_(b)/amen "Title")'],
+  ['a link in angle brackets', '[the list](</my list/amen>)'],
+  ['an image', '![pic](/img/amen.png)'],
+  ['an image inside a link', '[![pic](/img/amen.png)](/amen)'],
+  ['an HTML attribute', '<a href="/amen">here</a>'],
+  ['an autolink', '<https://x.org/amen>'],
+  ['a link label', 'See [the list][amen].\n\n[amen]: https://x.org/amen'],
+];
+for (const [where, text] of ADDRESSES) {
+  test(`nothing matches inside ${where}`, () => {
+    assert.deepEqual(findOccurrences(text, [entry('Amen', { fixedForm: true })]), []);
+  });
+}
+
+const WORDING: [where: string, text: string][] = [
+  ['a link’s text', '[Say Amen](https://x.org/amen)'],
+  ['a link’s title', '[the list](/amen "Amen")'],
+  ['an image’s description', '![Amen](/img/amen.png)'],
+  ['an element', '<b class="amen">Amen</b>'],
+  ['the text after an address', 'https://x.org/amen Amen'],
+];
+for (const [where, text] of WORDING) {
+  test(`an entry matches in ${where}`, () => {
+    const found = findOccurrences(text, [entry('Amen', { fixedForm: true })]);
+    assert.deepEqual(found.map(({ from, to }) => text.slice(from, to)), ['Amen']);
+  });
+}
+
+test('an entry that holds a whole address still matches', () => {
+  const source = 'Visit https://x.org/amen or <br> rest';
+  assert.equal(findOccurrences(`${source} today.`, [entry(source)]).length, 1);
+});
+
 test('an entry with an empty source never matches', () => {
   assert.deepEqual(findOccurrences('Amen. <!-- note --> Amen.', [entry('<!-- note -->')]), []);
 });
