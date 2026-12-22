@@ -137,11 +137,25 @@ function wrapperOf(lines: LineLayout[]): { open: string; close: string; each: 'l
 const extraIn = (layout: string) => (layout.includes('<!--') || layout.includes('-->') ? layout.trim() : '');
 
 /**
+ * A Markdown heading is one line: the entry's first stanza joined into one,
+ * when the heading stands alone in the occurrence. With text right under it,
+ * nothing says which of the entry's lines are the heading's, so only the first is.
+ */
+function headingOnOneLine(lines: LineLayout[], target: string[]): string[] {
+  const under = lines[lines.findIndex(isWording) + 1];
+  if (under && !under.blank) return target;
+  const start = target.findIndex((line) => !isBlank(line));
+  const length = target.slice(start).findIndex(isBlank);
+  const end = length === -1 ? target.length : start + length;
+  return [target.slice(start, end).join(' '), ...target.slice(end)];
+}
+
+/**
  * Different shapes: the entry's lines and stanzas, in the layout the
  * occurrence's lines share.
  * - The first line's prefix on every line. A list marker or heading goes on the
- *   first line only, the lines after it indented by its width so they stay in
- *   the list item; a stanza break is the prefix without its trailing space
+ *   first line only, the lines after a list marker indented by its width so
+ *   they stay in the list item; a stanza break is the prefix without its trailing space
  *   (`>` in a blockquote).
  * - Wrapping emphasis as `wrapperOf` reads it, around each line or paragraph.
  * - The occurrence's hard break, when all its lines had one (`hardBreakOf`),
@@ -150,11 +164,13 @@ const extraIn = (layout: string) => (layout.includes('<!--') || layout.includes(
  *   match a line of the occurrence, so `moved` says when any was elsewhere.
  *   Comments before the first line's wording stay there.
  */
-function reflow(lines: LineLayout[], target: string[]): { text: string; moved: boolean } {
+function reflow(lines: LineLayout[], entryLines: string[]): { text: string; moved: boolean } {
   const wording = lines.filter(isWording);
   const first = wording[0];
   const last = wording[wording.length - 1];
-  const continuation = first.prefix + ' '.repeat(first.marker.length);
+  const isHeading = first.marker.startsWith('#');
+  const target = isHeading ? headingOnOneLine(lines, entryLines) : entryLines;
+  const continuation = first.prefix + (isHeading ? '' : ' '.repeat(first.marker.length));
   const stanzaBreak = continuation.trimEnd();
   const wrapper = wrapperOf(lines);
   const hardBreak = hardBreakOf(lines);

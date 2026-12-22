@@ -39,6 +39,22 @@ test('a list marker goes on the first line only, the entry’s other lines inden
   });
 });
 
+test('a heading stays on one line when the entry has more lines', () => {
+  assert.equal(renderInLayout('### Morning Prayer', 'Ranní\nmodlitba').text, '### Ranní modlitba');
+  assert.equal(renderInLayout('> ## *Morning Prayer*', 'Ranní\nmodlitba').text, '> ## *Ranní modlitba*');
+});
+
+test('text after a heading is not indented under it', () => {
+  assert.equal(
+    renderInLayout('## Morning Prayer\n\nLord, hear us.', 'Ranní\nmodlitba\n\nPane,\nslyš nás.').text,
+    '## Ranní modlitba\n\nPane,\nslyš nás.',
+  );
+  assert.equal(
+    renderInLayout('## Morning Prayer\nLord, hear us.', 'Ranní modlitba\nPane,\nslyš nás.').text,
+    '## Ranní modlitba\nPane,\nslyš nás.',
+  );
+});
+
 test('indentation goes on every line of the entry', () => {
   assert.deepEqual(renderInLayout('  Glory be to the Father. Amen.', GLORY_BE_HR), {
     text: '  Slava Ocu i Sinu i Duhu Svetomu.\n  Kako bijaše na početku, tako i sada i vazda i u vijeke vjekova. Amen.',
