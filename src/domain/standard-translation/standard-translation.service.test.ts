@@ -396,6 +396,13 @@ test('a standard text inside a sentence breaks lines only where the source does'
   );
 });
 
+test('a standard text goes into a link’s text, never its address', () => {
+  const source = '[Say Amen](https://x.org/amen) or see ![pic](/img/amen.png) and <a href="/amen">this</a>.';
+  const prepared = prepare(source, [entry('Amen', 'Ámen', { fixedForm: true })]);
+
+  assert.equal(prepared.restore(prepared.content).content, source.replace('Say Amen', 'Say Ámen'));
+});
+
 test('a pause marker inside an inline standard text goes after it, with a warning', () => {
   const glory = entry('Glory be to the Father,\nand to the Son. Amen.', 'Slava Ocu,\ni Sinu. Amen.', { name: 'Glory Be' });
   const prepared = prepare('Pray: Glory be to the Father, <!-- pause-duration="5s" --> and to the Son. Amen.', [glory]);
