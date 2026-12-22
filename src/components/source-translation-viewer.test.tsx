@@ -341,18 +341,24 @@ const exodus = { id: 'project-exodus', name: 'Exodus 90', status: SourceProjectS
  * translation tools are on. The provider renders the dialog, which has an
  * editor of its own to stand in for.
  */
-async function renderForTeam(props: React.ComponentProps<typeof Harness> = {}) {
+async function renderForTeam({
+  entriesReady = Promise.resolve(),
+  ...props
+}: React.ComponentProps<typeof Harness> & { entriesReady?: Promise<void> } = {}) {
   render(
     <EditorImplementationProvider editor={selectingEditor}>
       <StandardProvider
         documentId="doc-1"
         language={croatian}
         sourceContent={SOURCE}
-        load={async () => ({
-          entries: [],
-          projects: [exodus, { ...exodus, id: 'project-lent', name: 'Lent 2026' }],
-          sourceProjectId: exodus.id,
-        })}
+        load={async () => {
+          await entriesReady;
+          return {
+            entries: [],
+            projects: [exodus, { ...exodus, id: 'project-lent', name: 'Lent 2026' }],
+            sourceProjectId: exodus.id,
+          };
+        }}
       >
         <Harness editor={selectingEditor} {...props} />
       </StandardProvider>
@@ -402,6 +408,35 @@ test('the source offers nothing for a selection with nothing selected, or to som
 
   render(<Harness editor={selectingEditor} />);
   selectInSource('The call came early.');
+  assert.equal(addStandard(), null);
+});
+
+/** Renders with the entries still being read; calling the result delivers them. */
+async function renderBeforeEntries() {
+  let deliver = () => {};
+  await renderForTeam({
+    entriesReady: new Promise((resolve) => {
+      deliver = resolve;
+    }),
+  });
+  return () => act(async () => deliver());
+}
+
+test('a selection made before the entries are read is offered once they are', async () => {
+  const deliverEntries = await renderBeforeEntries();
+  selectInSource('The call came early.');
+  assert.equal(addStandard(), null);
+
+  await deliverEntries();
+  assert.ok(addStandard());
+});
+
+test('a selection the reader has left before the entries are read is not offered', async () => {
+  const deliverEntries = await renderBeforeEntries();
+  selectInSource('The call came early.');
+  fireEvent.focusOut(sourcePane());
+
+  await deliverEntries();
   assert.equal(addStandard(), null);
 });
 
