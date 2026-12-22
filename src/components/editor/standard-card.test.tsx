@@ -120,6 +120,24 @@ test('a project entry names its project', () => {
   screen.getByText(/Standard translation · Exodus 90/);
 });
 
+test('the source of a titled prayer is there to open', async () => {
+  const user = userEvent.setup();
+  renderCard({ item: itemOf(entry('Sign of the Cross', SIGN_OF_THE_CROSS_EN, SIGN_OF_THE_CROSS_HR)) });
+
+  const toggle = screen.getByRole('button', { name: 'English source' });
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(screen.queryByText(SIGN_OF_THE_CROSS_EN), null);
+
+  await user.click(toggle);
+  assert.ok(screen.getByText(SIGN_OF_THE_CROSS_EN));
+});
+
+test('a source that is the card’s title is not shown again', () => {
+  renderCard({ item: itemOf(entry(SIGN_OF_THE_CROSS_EN, SIGN_OF_THE_CROSS_EN, SIGN_OF_THE_CROSS_HR)) });
+
+  assert.equal(screen.queryByRole('button', { name: 'English source' }), null);
+});
+
 test('a changed text shows the words to remove and to add, on the standard text’s lines', () => {
   renderCard({ item: itemOf(gloryBe()) });
 

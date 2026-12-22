@@ -2,12 +2,13 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import type { Edit } from '@/domain/scripture/scripture-check';
 import { entryLabel } from '@/domain/standard-translation/entry-label';
 import type { StandardCheckItem } from '@/domain/standard-translation/standard-translation.check';
 import type { StandardTranslationEditorEntry } from '@/domain/standard-translation/standard-translation.repository';
 import { formatLastActive } from '@/lib/format';
-import { ArrowUpRight, Check, Pencil, Replace, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronRight, Pencil, Replace, X } from 'lucide-react';
 import type { StandardHost } from './standard-host';
 import { diffLines } from './standard-lines';
 import { WordDiff } from './scripture-parts';
@@ -103,6 +104,18 @@ export function StandardCard({ item, host, readOnly, pinned, onUse, onClose }: S
               ? `The text uses the standard term “${entry.targetText}”.`
               : 'The text is the standard translation.'}
           </p>
+        )}
+        {/* A word or phrase is often its own title; a prayer's title doesn't say what its source is. */}
+        {entry.sourceText !== title && (
+          <Collapsible className="text-[11px] text-muted-foreground">
+            <CollapsibleTrigger className="group flex cursor-pointer items-center gap-0.5 select-none hover:text-foreground">
+              <ChevronRight className="size-3 transition-transform group-data-[panel-open]:rotate-90" />
+              English source
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <p className="mt-1 leading-relaxed whitespace-pre-line">{entry.sourceText}</p>
+            </CollapsibleContent>
+          </Collapsible>
         )}
         <p className="text-[11px] text-muted-foreground">
           Updated by {entry.updatedBy?.name ?? 'Unknown'} · {formatLastActive(entry.updatedAt)}
