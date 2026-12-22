@@ -1,3 +1,4 @@
+import { EDITOR_OR_ABOVE } from '@/constants/project-role';
 import { ProjectRole } from '@/generated/prisma/enums';
 
 /**
@@ -67,14 +68,22 @@ export function canAdministerLanguages(viewer: LanguageViewer): boolean {
 /**
  * Deploying publishes a language's approved work to the content repository.
  *
- * It is the same set of people as `canViewLanguage` and for a related reason:
- * the manager answers for that language's work, and deploying is the act of
- * finishing it rather than a change to how the app treats the language. The
- * settings that decide *where* it lands stay with administrators -- a manager
- * publishes through configuration they cannot alter.
+ * It belongs to the language's editors and its manager, and to administrators.
+ * That is more people than `canViewLanguage` lets in: deploying finishes the
+ * language's work, while its pages staff the team. The settings that decide
+ * *where* the work lands stay with administrators. The server asks the same
+ * question with `authorize({ language, role: 'editor' })`.
  */
-export function canDeployLanguage(viewer: LanguageViewer, languageId: string): boolean {
-  return canViewLanguage(viewer, languageId);
+export function canDeployLanguage(
+  params: { isAdmin: boolean; memberships: LanguageMembership[] },
+  languageId: string,
+): boolean {
+  return (
+    params.isAdmin ||
+    params.memberships.some(
+      (membership) => membership.languageId === languageId && EDITOR_OR_ABOVE.includes(membership.role),
+    )
+  );
 }
 
 /**

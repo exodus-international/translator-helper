@@ -75,8 +75,8 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     // language's manager once the version is in review or later.
     deleteDocumentVersionAction: ['authenticated'],
     // Anyone on the language team moves a version, not only its translator;
-    // the language's manager as well when the move enters or leaves DEPLOYED.
-    updateDocumentVersionStatusAction: ['authenticated', 'language:member', 'language:manager'],
+    // an editor or above as well when the move enters or leaves DEPLOYED.
+    updateDocumentVersionStatusAction: ['authenticated', 'language:member', 'language:editor'],
     assignDocumentVersionAction: ['authenticated', 'project:translator'],
     getApprovedVersionsAction: ['authenticated'],
   },
@@ -95,7 +95,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
   },
   'github/github.actions.ts': {
     // Then assertDeployableStatus: only APPROVED or DEPLOYED versions.
-    deployToGitHubAction: ['language:manager'],
+    deployToGitHubAction: ['language:editor'],
     getGitHubCommitsForVersionAction: ['authenticated'],
   },
   'invitation/invitation.actions.ts': {

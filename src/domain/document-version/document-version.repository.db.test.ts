@@ -8,10 +8,12 @@ import assert from 'node:assert/strict';
 import { DocumentStatus, SuggestionType } from '@/generated/prisma/enums';
 import { extractTextAtRange } from '@/lib/text-range';
 import prisma from '@/lib/db';
+import { getUserLanguages } from '@/domain/user-language/user-language.repository';
 import { SEEDED_USERS, seededDocument, seededLanguage, seededUser, seededVersion } from '../../../tests/seeded';
 import {
   claimDocumentVersion,
   createDocumentVersion,
+  getApprovedVersionsToDeploy,
   getDocumentVersionByDocumentAndLanguage,
   getDocumentVersionById,
   updateDocumentVersion,
@@ -215,5 +217,30 @@ describe('updateDocumentVersion and the suggestions on the version', () => {
     } finally {
       await prisma.documentVersion.delete({ where: { id: version.id } });
     }
+  });
+});
+
+describe('getApprovedVersionsToDeploy', () => {
+  /** The language codes in the queue of a seeded person who is no administrator. */
+  async function queuedLanguages(email: string) {
+    const user = await seededUser(email);
+    const queue = await getApprovedVersionsToDeploy({ isAdmin: false, memberships: await getUserLanguages(user.id) });
+    assert.ok(queue.every((version) => version.status === DocumentStatus.APPROVED));
+    return [...new Set(queue.map((version) => version.language.code))].sort();
+  }
+
+  it('holds only the languages the person edits, not one they translate', async () => {
+    // Slovak has approved work too, but they are a translator there.
+    assert.deepEqual(await queuedLanguages(SEEDED_USERS.translator), ['cs']);
+  });
+
+  it('is empty for a reviewer, though both their languages have approved work', async () => {
+    assert.deepEqual(await queuedLanguages(SEEDED_USERS.reviewer), []);
+  });
+
+  it('holds every language with approved work for an administrator', async () => {
+    const queue = await getApprovedVersionsToDeploy({ isAdmin: true, memberships: [] });
+    const codes = new Set(queue.map((version) => version.language.code));
+    for (const code of ['cs', 'hr', 'sk']) assert.ok(codes.has(code), code);
   });
 });

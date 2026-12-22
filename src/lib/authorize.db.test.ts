@@ -34,10 +34,14 @@ describe('authorize against the seed', () => {
     await assert.rejects(authorize({ language: slovak, role: 'manager' }), /Forbidden/);
   });
 
-  it('lets an editor act as reviewer and translator in that language', async () => {
+  it('lets an editor act as editor, reviewer and translator in that language only', async () => {
     const authorize = await authorizeAs(SEEDED_USERS.translator);
     const czech = (await seededLanguage('cs')).id;
+    const slovak = (await seededLanguage('sk')).id;
 
+    const granted = await authorize({ language: czech, role: 'editor' });
+    assert.deepEqual(granted.projectRoles, [ProjectRole.EDITOR]);
+    await assert.rejects(authorize({ language: slovak, role: 'editor' }), /Forbidden/);
     await authorize({ language: czech, role: 'reviewer' });
     await authorize({ language: czech, role: 'translator' });
     await assert.rejects(authorize({ language: czech, role: 'manager' }), /Forbidden/);
