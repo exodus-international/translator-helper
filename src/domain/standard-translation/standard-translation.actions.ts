@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { returnRefusals } from '@/lib/action-refusal';
 import { authorize } from '@/lib/authorize';
 import { parseInput } from '@/lib/validation';
 import { languageScopeSchema } from '@/domain/user-language/user-language.types';
@@ -25,51 +26,65 @@ import {
  *
  * Reads for the page happen in its server component, after
  * `resolveInstructionsAccess`; only the move dialog's read is here.
+ *
+ * What a person can run into (a source that already has an entry, an entry
+ * someone else just deleted) comes back as a refusal: production builds hide
+ * a thrown error's message from the browser.
  */
 const PAGE_PATH = '/standard-translations';
 
 export async function createStandardTranslationAction(input: unknown) {
-  const { languageId } = parseInput(languageScopeSchema, input);
-  const { user } = await authorize({ language: languageId, role: 'member' });
+  return returnRefusals(async () => {
+    const { languageId } = parseInput(languageScopeSchema, input);
+    const { user } = await authorize({ language: languageId, role: 'member' });
 
-  const validated = parseInput(createStandardTranslationSchema, input);
-  const created = await createStandardTranslation(validated, user.id);
-  revalidatePath(PAGE_PATH);
-  return created;
+    const validated = parseInput(createStandardTranslationSchema, input);
+    const created = await createStandardTranslation(validated, user.id);
+    revalidatePath(PAGE_PATH);
+    return created;
+  });
 }
 
 export async function updateStandardTranslationAction(id: string, input: unknown) {
-  await authorize('authenticated');
-  const { user } = await authorizeEntry(id);
+  return returnRefusals(async () => {
+    await authorize('authenticated');
+    const { user } = await authorizeEntry(id);
 
-  const validated = parseInput(updateStandardTranslationSchema, input);
-  const updated = await updateStandardTranslation(id, validated, user.id);
-  revalidatePath(PAGE_PATH);
-  return updated;
+    const validated = parseInput(updateStandardTranslationSchema, input);
+    const updated = await updateStandardTranslation(id, validated, user.id);
+    revalidatePath(PAGE_PATH);
+    return updated;
+  });
 }
 
-export async function deleteStandardTranslationAction(id: string): Promise<void> {
-  await authorize('authenticated');
-  await authorizeEntry(id);
+export async function deleteStandardTranslationAction(id: string) {
+  return returnRefusals(async () => {
+    await authorize('authenticated');
+    await authorizeEntry(id);
 
-  await deleteStandardTranslation(id);
-  revalidatePath(PAGE_PATH);
+    await deleteStandardTranslation(id);
+    revalidatePath(PAGE_PATH);
+  });
 }
 
 /** The general entry a move would clash with, for the dialog to show beside this one. */
 export async function getStandardTranslationMoveConflictAction(id: string) {
-  await authorize('authenticated');
-  await authorizeEntry(id);
+  return returnRefusals(async () => {
+    await authorize('authenticated');
+    await authorizeEntry(id);
 
-  return await getMoveConflict(id);
+    return await getMoveConflict(id);
+  });
 }
 
 export async function moveStandardTranslationToGeneralAction(id: string, input: unknown) {
-  await authorize('authenticated');
-  const { user } = await authorizeEntry(id);
+  return returnRefusals(async () => {
+    await authorize('authenticated');
+    const { user } = await authorizeEntry(id);
 
-  const { keep } = parseInput(moveStandardTranslationSchema, input);
-  const kept = await moveStandardTranslationToGeneral(id, keep, user.id);
-  revalidatePath(PAGE_PATH);
-  return kept;
+    const { keep } = parseInput(moveStandardTranslationSchema, input);
+    const kept = await moveStandardTranslationToGeneral(id, keep, user.id);
+    revalidatePath(PAGE_PATH);
+    return kept;
+  });
 }

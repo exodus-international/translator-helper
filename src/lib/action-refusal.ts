@@ -19,3 +19,20 @@ export function refuse<Detail extends object = object>(message: string, detail?:
 export function isRefusal(value: unknown): value is Refusal {
   return typeof value === 'object' && value !== null && 'refused' in value;
 }
+
+/**
+ * An expected "no" thrown from below a server action, with a message written
+ * for the person who asked. `returnRefusals` turns it into a `Refusal`;
+ * anywhere else it is an ordinary error.
+ */
+export class RefusedError extends Error {}
+
+/** Runs an action's work, returning a `RefusedError` as a refusal and letting every other error through. */
+export async function returnRefusals<Result>(run: () => Promise<Result>): Promise<Result | Refusal> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof RefusedError) return refuse(error.message);
+    throw error;
+  }
+}
