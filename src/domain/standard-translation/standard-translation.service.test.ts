@@ -403,6 +403,68 @@ test('a standard text goes into a link’s text, never its address', () => {
   assert.equal(prepared.restore(prepared.content).content, source.replace('Say Amen', 'Say Ámen'));
 });
 
+// A source whose standard text runs over a line's end, the draft of the rest, and the filled draft.
+const WRAPPED: Array<[name: string, source: string, texts: [string, string], draft: string, filled: string]> = [
+  [
+    'a one-line entry',
+    'We start Exodus\n90 together.\n\nEnd.',
+    ['Exodus 90', 'Exodus 90'],
+    'Počinjemo {{std:1}} zajedno.\n\nKraj.',
+    'Počinjemo Exodus\n90 zajedno.\n\nKraj.',
+  ],
+  [
+    'a one-line entry in a blockquote',
+    '> We start Exodus\n> 90 together.',
+    ['Exodus 90', 'Exodus 90'],
+    '> Počinjemo {{std:1}} zajedno.',
+    '> Počinjemo Exodus\n> 90 zajedno.',
+  ],
+  [
+    'an entry with fewer breaks than the source',
+    'Say Glory be to the Father,\nand to the Son, and to\nthe Holy Spirit now.',
+    ['Glory be to the Father, and to the Son, and to the Holy Spirit', 'Slava Ocu i Sinu\ni Duhu'],
+    'Reci {{std:1}} sada.',
+    'Reci Slava Ocu\ni Sinu\ni Duhu sada.',
+  ],
+  [
+    'a one-word translation, broken after it',
+    'We go to Holy\nMass, all of us.',
+    ['Holy Mass', 'misu'],
+    'Idemo na {{std:1}}, svi mi.',
+    'Idemo na misu,\nsvi mi.',
+  ],
+  [
+    'a one-word translation at the end, broken before it',
+    'We all go to Holy\nMass.\nEnd.',
+    ['Holy Mass', 'misu'],
+    'Svi idemo na „{{std:1}}”.\nKraj.',
+    'Svi idemo na\n„misu”.\nKraj.',
+  ],
+  [
+    'a dash that would start a list',
+    'We go to Holy\nMass - all of us.',
+    ['Holy Mass', 'misu'],
+    'Idemo na {{std:1}} - svi mi.',
+    'Idemo na misu -\nsvi mi.',
+  ],
+  [
+    'a pause marker after it, which stays whole on its line',
+    'We go to Holy\nMass <!-- pause-duration="5s" -->',
+    ['Holy Mass', 'misu'],
+    'Idemo na {{std:1}} <!-- pause-duration="5s" -->',
+    'Idemo na\nmisu <!-- pause-duration="5s" -->',
+  ],
+];
+for (const [name, source, [english, translated], draft, filled] of WRAPPED) {
+  test(`a standard text over a line’s end keeps the source’s line count: ${name}`, () => {
+    const prepared = prepare(source, [entry(english, translated, { fixedForm: true })]);
+    const { content } = prepared.restore(draft);
+
+    assert.equal(content, filled);
+    assert.equal(content.split('\n').length, source.split('\n').length);
+  });
+}
+
 test('a pause marker inside an inline standard text goes after it, with a warning', () => {
   const glory = entry('Glory be to the Father,\nand to the Son. Amen.', 'Slava Ocu,\ni Sinu. Amen.', { name: 'Glory Be' });
   const prepared = prepare('Pray: Glory be to the Father, <!-- pause-duration="5s" --> and to the Son. Amen.', [glory]);

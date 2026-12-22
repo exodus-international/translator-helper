@@ -73,9 +73,45 @@ interface Fill {
   breaks: string[];
 }
 
-/** The entry's text with the source's line breaks in place of its own; a space where the source has none. */
-const onSourceLines = (text: string, breaks: string[]) =>
-  text.split(/\s*\n\s*/).reduce((joined, line, i) => joined + (breaks[i - 1] ?? ' ') + line);
+/** A word that would make the line it starts a list item, a heading or a quote. */
+const LINE_MARKER = /^(?:[-*+]|#{1,6}|\d{1,9}[.)]|>.*)$/;
+
+/**
+ * The entry's text with the source's line breaks in place of its own; a space
+ * where the source has none. Where the source has more, the longest line is
+ * broken at the space nearest its middle, so the text takes as many lines as
+ * the source's. `left` are the breaks no space was found for.
+ */
+function onSourceLines(text: string, breaks: string[]): { text: string; left: string[] } {
+  const lines = text.split(/\s*\n\s*/);
+  while (lines.length <= breaks.length) {
+    let best: { line: number; at: number } | null = null;
+    for (const line of lines.map((_, i) => i).sort((a, b) => lines[b].length - lines[a].length)) {
+      const middle = lines[line].length / 2;
+      for (const space of lines[line].matchAll(/ +(?=(\S+))/g)) {
+        if (LINE_MARKER.test(space[1])) continue;
+        if (!best || Math.abs(space.index - middle) < Math.abs(best.at - middle)) best = { line, at: space.index };
+      }
+      if (best) break;
+    }
+    if (!best) break;
+    const { line, at } = best;
+    lines.splice(line, 1, lines[line].slice(0, at), lines[line].slice(at).trimStart());
+  }
+  return {
+    text: lines.reduce((joined, line, i) => joined + (breaks[i - 1] ?? ' ') + line),
+    left: breaks.slice(lines.length - 1),
+  };
+}
+
+/** The first space of `text`, on its first line and before any comment, where the line can be broken; null when there is none. */
+function firstBreak(text: string): { from: number; to: number } | null {
+  const end = text.search(/\n|[ \t]*<!--/);
+  for (const space of (end === -1 ? text : text.slice(0, end)).matchAll(/[ \t]+(?=(\S+))/g)) {
+    if (!LINE_MARKER.test(space[1])) return { from: space.index, to: space.index + space[0].length };
+  }
+  return null;
+}
 
 /** The HTML comments in `text[from, to)`, in order. */
 function commentsIn(text: string, from: number, to: number): string[] {
@@ -158,6 +194,19 @@ export function prepareStandardTranslations(
         filled += text;
         tail = (tail + text).slice(-LOOKBACK);
       };
+      /**
+       * Breaks the line at the last space before `end`, unless only the line's
+       * prefix comes before that. Returns where it broke, or null.
+       */
+      const breakBefore = (end: number, lineBreak: string): number | null => {
+        const lineStart = filled.lastIndexOf('\n', end - 1) + 1;
+        const before = /[ \t]+(?=\S*$)/.exec(filled.slice(lineStart, end));
+        if (!before || LINE_PREFIX.test(filled.slice(lineStart, lineStart + before.index + before[0].length))) return null;
+        const space = lineStart + before.index;
+        filled = filled.slice(0, space) + lineBreak + filled.slice(space + before[0].length);
+        tail = filled.slice(-LOOKBACK);
+        return space;
+      };
       for (const match of translation.matchAll(PLACEHOLDERS)) {
         write(translation.slice(at, match.index));
         at = match.index + match[0].length;
@@ -169,8 +218,20 @@ export function prepareStandardTranslations(
         filledKeys.add(match[0]);
         if (fill.lines === null) {
           const official = onSourceLines(fill.entry.targetText, fill.breaks);
-          const text = opensSentence(tail) ? capitalised(official) : official;
+          const text = opensSentence(tail) ? capitalised(official.text) : official.text;
+          let start: number | null = filled.length;
           write(text + fill.comments.map((comment) => ` ${comment}`).join(''));
+          // A break the text has no space for goes to the next one after it, or else the one before it.
+          for (const lineBreak of official.left) {
+            const next = translation.indexOf(PLACEHOLDER_PREFIX, at);
+            const space = firstBreak(translation.slice(at, next === -1 ? undefined : next));
+            if (space) {
+              write(translation.slice(at, at + space.from) + lineBreak);
+              at += space.to;
+            } else if (start !== null) {
+              start = breakBefore(start, lineBreak);
+            }
+          }
           continue;
         }
         let layout = rendered.get(match[0]);
