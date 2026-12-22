@@ -51,9 +51,10 @@ function waitForEditor(
 export function useSourceUsesStandards(host: StandardHost | null): boolean {
   const source = host?.sourceContent;
   const entries = host?.entries;
+  const scripture = host?.scripture;
   return useMemo(
-    () => source !== undefined && !!entries && buildStandardCheck({ source, translation: '', entries }).length > 0,
-    [source, entries],
+    () => source !== undefined && !!entries && buildStandardCheck({ source, translation: '', entries, scripture }).length > 0,
+    [source, entries, scripture],
   );
 }
 
@@ -71,10 +72,10 @@ function useStandardCheck(host: StandardHost): { items: StandardRowItem[]; check
     const timer = setTimeout(() => setSettled(content), CHECK_DELAY_MS);
     return () => clearTimeout(timer);
   }, [content, settled]);
-  const { sourceContent: source, entries } = host;
+  const { sourceContent: source, entries, scripture } = host;
   const items = useMemo(
-    () => buildStandardCheck({ source, translation: settled, entries }),
-    [source, entries, settled],
+    () => buildStandardCheck({ source, translation: settled, entries, scripture }),
+    [source, entries, scripture, settled],
   );
   return { items, checkedText: settled };
 }

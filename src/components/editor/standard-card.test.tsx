@@ -79,6 +79,7 @@ function renderCard(props: Partial<StandardCardProps> & { item: StandardItem }) 
     entries: [props.item.entry],
     projects: [],
     sourceContent: SOURCE,
+    scripture: [],
     view: null,
     registerView: () => () => {},
     editable: true,

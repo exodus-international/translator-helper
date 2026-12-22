@@ -263,7 +263,7 @@ dotted violet underline for a term, and amber where the translation differs from
 card; **Use standard text** writes the standard wording in, in one undo step. The **Standard translations** card in the
 document panel lists every standard text the source uses, each looked for on the same line of the translation: Used,
 Changed or Missing. It can write the standard wording over the Changed ones, one by one or all at once; a Missing one you
-add yourself, where it belongs in the sentence.
+add yourself, where it belongs in the sentence. Bible passages are left out: Scripture always comes from the Bible.
 
 ### Saving and Submitting
 

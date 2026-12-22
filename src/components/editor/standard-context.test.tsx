@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { sourceKeyOf } from '@/domain/standard-translation/match-form';
 import type { StandardTranslationEditorEntry } from '@/domain/standard-translation/standard-translation.repository';
-import { StandardProvider } from './standard-context';
+import { sourceScripture, StandardProvider } from './standard-context';
 import { useStandardHost } from './standard-host';
 
 afterEach(cleanup);
@@ -98,4 +98,18 @@ test('the editor inside stays mounted when the entries arrive, keeping what it h
   );
   await waitFor(() => assert.equal(screen.getByRole('status', { name: 'Tools' }).textContent, 'Glory Be'));
   assert.equal(mounts, 1);
+});
+
+// ─── Scripture in the source ──────────────────────────────
+
+const VERSE = '"Blessed are the poor in spirit" (Matthew 5:3)';
+const asked = { bibleError: false, sourcePassages: new Map(), sourceReading: null, sourceSettled: false, sourceUnchecked: 0 };
+
+test('a quoted verse is Scripture before the Bible has answered, and when it can’t be read', () => {
+  assert.equal(sourceScripture(VERSE, { ...asked, bible: undefined }).length, 2);
+  assert.equal(sourceScripture(VERSE, { ...asked, bible: null, bibleError: true }).length, 2);
+});
+
+test('a language with no Bible has no Scripture to keep from the entries', () => {
+  assert.deepEqual(sourceScripture(VERSE, { ...asked, bible: null }), []);
 });

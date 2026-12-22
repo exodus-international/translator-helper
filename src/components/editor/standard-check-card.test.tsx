@@ -300,6 +300,7 @@ const host = (sourceContent: string): StandardHost => ({
   ],
   projects: [],
   sourceContent,
+  scripture: [],
   view: null,
   registerView: () => () => {},
   editable: true,
