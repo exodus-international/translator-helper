@@ -49,7 +49,7 @@ function renderProvider(load: Parameters<typeof StandardProvider>[0]['load']) {
 }
 
 test("a team member's editor gets the document's entries", async () => {
-  const tools = renderProvider(async () => ({ entries: [glory], projects: [], sourceProjectId: null }));
+  const tools = renderProvider(async () => ({ entries: [glory], projects: [] }));
   await waitFor(() => assert.equal(tools(), 'Glory Be'));
 });
 
@@ -91,7 +91,7 @@ test('the editor inside stays mounted when the entries arrive, keeping what it h
       documentId="6f1c2d3e-0000-4000-8000-0000000000d1"
       language={croatian}
       sourceContent=""
-      load={async () => ({ entries: [glory], projects: [], sourceProjectId: null })}
+      load={async () => ({ entries: [glory], projects: [] })}
     >
       <Editor />
     </StandardProvider>,

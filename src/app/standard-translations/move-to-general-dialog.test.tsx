@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { SourceProjectStatus } from '@/generated/prisma/enums';
 import type { StandardTranslationRow } from '@/domain/standard-translation/standard-translation.repository';
 import { refuse } from '@/lib/action-refusal';
 import { MoveToGeneralDialog } from './move-to-general-dialog';
@@ -13,7 +12,7 @@ import { MoveToGeneralDialog } from './move-to-general-dialog';
 
 afterEach(cleanup);
 
-const exodus = { id: 'project-exodus', name: 'Exodus 90', status: SourceProjectStatus.ACTIVE };
+const exodus = { id: 'project-exodus', name: 'Exodus 90' };
 const someone = { id: 'user-ana', name: 'Ana Kovač' };
 
 function entry(overrides: Partial<StandardTranslationRow>): StandardTranslationRow {

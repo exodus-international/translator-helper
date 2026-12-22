@@ -110,6 +110,5 @@ export async function getStandardTranslationsForDocumentAction(input: unknown) {
     throw error;
   }
 
-  const sourceProjectId = await getDocumentSourceProjectId(documentId);
-  return { ...(await listEditorEntries(languageId, sourceProjectId)), sourceProjectId };
+  return listEditorEntries(languageId, await getDocumentSourceProjectId(documentId));
 }

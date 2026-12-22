@@ -359,7 +359,7 @@ describe('listStandardTranslations', () => {
     }
   });
 
-  it('defaults to general entries and active projects, counting the completed ones it hides', async () => {
+  it('lists general entries and active projects, and leaves completed ones out', async () => {
     const d = await dictionary();
     try {
       await d.add({ sourceText: 'General' });
@@ -375,35 +375,36 @@ describe('listStandardTranslations', () => {
         ['General', 'In alpha'],
       );
       assert.equal(page.total, 2);
-      assert.equal(page.hiddenCompletedCount, 2);
     } finally {
       await d.cleanup();
     }
   });
 
-  it('counts hidden completed entries that match the search only, and none once selected', async () => {
+  it('drops a completed project from a selection that still names it', async () => {
     const d = await dictionary();
     try {
-      await d.add({ sourceText: 'Glory Be', sourceProjectId: d.done.id });
-      await d.add({ sourceText: 'Amen', sourceProjectId: d.done.id });
+      await d.add({ sourceText: 'General' });
+      await d.add({ sourceText: 'Done', sourceProjectId: d.done.id });
 
-      const searched = await listStandardTranslations({ languageId: d.language.id, q: 'glory', page: 1, selection: null });
-      assert.equal(searched.hiddenCompletedCount, 1);
-
-      const shown = await listStandardTranslations({
+      const page = await listStandardTranslations({
         languageId: d.language.id,
         q: '',
         page: 1,
         selection: { includeGeneral: true, projectIds: [d.done.id] },
       });
-      assert.equal(shown.hiddenCompletedCount, 0);
-      assert.equal(shown.total, 2);
+
+      assert.deepEqual(page.selection, { includeGeneral: true, projectIds: [] });
+      assert.deepEqual(
+        page.rows.map((row) => row.sourceText),
+        ['General'],
+      );
+      assert.equal(page.total, 1);
     } finally {
       await d.cleanup();
     }
   });
 
-  it('counts each scope of the language, empty projects included, whatever is selected', async () => {
+  it('counts each active scope of the language, empty projects included, whatever is selected', async () => {
     const d = await dictionary();
     try {
       await d.add({ sourceText: 'General' });
@@ -420,9 +421,8 @@ describe('listStandardTranslations', () => {
 
       assert.equal(page.scopes.general, 1);
       assert.deepEqual(page.scopes.projects, [
-        { id: d.alpha.id, name: d.alpha.name, status: SourceProjectStatus.ACTIVE, count: 2 },
-        { id: d.beta.id, name: d.beta.name, status: SourceProjectStatus.ACTIVE, count: 0 },
-        { id: d.done.id, name: d.done.name, status: SourceProjectStatus.COMPLETE, count: 1 },
+        { id: d.alpha.id, name: d.alpha.name, count: 2 },
+        { id: d.beta.id, name: d.beta.name, count: 0 },
       ]);
     } finally {
       await d.cleanup();
@@ -553,7 +553,7 @@ describe('listEntriesForTranslation', () => {
 });
 
 describe('listEditorEntries', () => {
-  it("gives the editor the document's entries with their keys, and the language's projects", async () => {
+  it("gives the editor the document's entries with their keys, and its project", async () => {
     const d = await dictionary();
     try {
       await d.add({ sourceText: 'Glory Be' });
@@ -567,7 +567,17 @@ describe('listEditorEntries', () => {
         ['Glory Be', sourceKeyOf('Glory Be')],
       ]);
       assert.equal(entries.find((e) => e.sourceText === 'Amen')?.sourceProject?.name, d.alpha.name);
-      assert.deepEqual(projects.map((p) => p.id).sort(), [d.alpha.id, d.beta.id, d.done.id].sort());
+      assert.deepEqual(projects, [{ id: d.alpha.id, name: d.alpha.name }]);
+    } finally {
+      await d.cleanup();
+    }
+  });
+
+  it('gives a completed project to its own documents, so its entries can still be edited', async () => {
+    const d = await dictionary();
+    try {
+      const { projects } = await listEditorEntries(d.language.id, d.done.id);
+      assert.deepEqual(projects, [{ id: d.done.id, name: d.done.name }]);
     } finally {
       await d.cleanup();
     }

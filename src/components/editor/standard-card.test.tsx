@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
 import { cleanup, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { SourceProjectStatus } from '@/generated/prisma/enums';
 import type { Edit } from '@/domain/scripture/scripture-check';
 import { sourceKeyOf } from '@/domain/standard-translation/match-form';
 import { buildStandardCheck } from '@/domain/standard-translation/standard-translation.check';
@@ -62,7 +61,7 @@ function entry(
     createdAt: at,
     updatedAt: at,
     sourceProjectId: sourceProject?.id ?? null,
-    sourceProject: sourceProject && { ...sourceProject, status: SourceProjectStatus.ACTIVE },
+    sourceProject,
     createdBy: { id: 'u1', name: 'Marko P.' },
     updatedBy: { id: 'u2', name: 'Ana K.' },
   };
@@ -79,7 +78,6 @@ function renderCard(props: Partial<StandardCardProps> & { item: StandardItem }) 
     language: { id: 'hr', code: 'hr', name: 'Croatian' },
     entries: [props.item.entry],
     projects: [],
-    sourceProjectId: null,
     sourceContent: SOURCE,
     view: null,
     registerView: () => () => {},

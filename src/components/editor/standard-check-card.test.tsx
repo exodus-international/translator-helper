@@ -299,7 +299,6 @@ const host = (sourceContent: string): StandardHost => ({
     },
   ],
   projects: [],
-  sourceProjectId: null,
   sourceContent,
   view: null,
   registerView: () => () => {},

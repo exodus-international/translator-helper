@@ -5,7 +5,7 @@ import type { EditorView } from '@codemirror/view';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef, forwardRef, useImperativeHandle, useRef } from 'react';
-import { SourceProjectStatus, SuggestionStatus, SuggestionType } from '@/generated/prisma/enums';
+import { SuggestionStatus, SuggestionType } from '@/generated/prisma/enums';
 import type { SuggestionWithUser } from '@/domain/suggestion/suggestion.types';
 import { EditorProvider } from '@/lib/stores/editor-provider';
 import type { EditorStoreDeps } from '@/lib/stores/editor-store';
@@ -334,7 +334,7 @@ const selectingEditor: EditorComponent = forwardRef<CodeEditorHandle, Parameters
 );
 
 const croatian = { id: 'lang-hr', code: 'hr', name: 'Croatian' };
-const exodus = { id: 'project-exodus', name: 'Exodus 90', status: SourceProjectStatus.ACTIVE, count: 0 };
+const exodus = { id: 'project-exodus', name: 'Exodus 90' };
 
 /**
  * The viewer as the language's team sees it: entries loaded, so the standard
@@ -355,8 +355,7 @@ async function renderForTeam({
           await entriesReady;
           return {
             entries: [],
-            projects: [exodus, { ...exodus, id: 'project-lent', name: 'Lent 2026' }],
-            sourceProjectId: exodus.id,
+            projects: [exodus],
           };
         }}
       >
