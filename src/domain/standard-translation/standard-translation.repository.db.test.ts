@@ -14,6 +14,7 @@ import { SourceProjectStatus } from '@/generated/prisma/enums';
 import prisma from '@/lib/db';
 import { SEEDED_USERS, seededLanguage, seededUser } from '../../../tests/seeded';
 import { sourceKeyOf } from './match-form';
+import { sourceKeyHashOf } from './source-key-hash';
 import {
   createStandardTranslation,
   deleteStandardTranslation,
@@ -22,7 +23,6 @@ import {
   listEntriesForTranslation,
   listStandardTranslations,
   moveStandardTranslationToGeneral,
-  sourceKeyHashOf,
   updateStandardTranslation,
 } from './standard-translation.repository';
 import type { CreateStandardTranslationInput } from './standard-translation.types';

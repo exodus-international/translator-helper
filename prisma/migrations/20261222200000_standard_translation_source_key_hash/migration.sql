@@ -3,7 +3,7 @@
 
 -- AlterTable
 ALTER TABLE "standard_translation" ADD COLUMN "sourceKeyHash" TEXT;
--- The same hash `entryData` in standard-translation.repository.ts writes.
+-- The same hash as `sourceKeyHashOf` in source-key-hash.ts.
 UPDATE "standard_translation" SET "sourceKeyHash" = encode(sha256(convert_to("sourceKey", 'UTF8')), 'hex');
 ALTER TABLE "standard_translation" ALTER COLUMN "sourceKeyHash" SET NOT NULL;
 
