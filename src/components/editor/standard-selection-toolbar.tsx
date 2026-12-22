@@ -16,9 +16,10 @@ import { selectionBox, useFollowSelection, useToolbarPlacement, type SelectionBo
  * The source is read-only there, so a selection in it has nothing else to
  * offer; this gives it one action, placed as the other selection toolbars
  * are. It is offered only to the language's team -- `useStandardHost` is null
- * for anyone else -- and only while `enabled`. The translation's same lines
- * are read at the click, from the translation editor when there is one, so
- * what was typed a moment ago is what the dialog starts from.
+ * for anyone else, and until the entries load -- and only while `enabled`.
+ * The translation's same lines are read at the click, from the translation
+ * editor when there is one, so what was typed a moment ago is what the dialog
+ * starts from.
  */
 export function useStandardSelectionToolbar({
   editorRef,
@@ -33,29 +34,30 @@ export function useStandardSelectionToolbar({
   enabled: boolean;
 }) {
   const host = useStandardHost();
-  const offered = enabled && host !== null;
-  const [rawPosition, setPosition] = useState<SelectionBox | null>(null);
-  const position = offered ? rawPosition : null;
+  // Followed even while nothing is offered: the entries, and `host` with them,
+  // load after the text, and may arrive with a selection already made.
+  const [selection, setSelection] = useState<SelectionBox | null>(null);
+  const position = enabled && host !== null ? selection : null;
 
   // Gone when the pane loses focus, as the formatting toolbar is: the click
   // that opens the dialog moves focus into it, and takes the toolbar away.
-  const open = position !== null;
+  const selected = selection !== null;
   useEffect(() => {
-    if (!open) return;
+    if (!selected) return;
     const container = containerRef.current;
     if (!container) return;
-    const clear = () => setPosition(null);
+    const clear = () => setSelection(null);
     container.addEventListener('focusout', clear);
     return () => container.removeEventListener('focusout', clear);
-  }, [open, containerRef]);
-  useFollowSelection(open, containerRef, editorRef, setPosition);
+  }, [selected, containerRef]);
+  useFollowSelection(selected, containerRef, editorRef, setSelection);
 
   const onSelectionChange = useCallback(
     (range: object | null) => {
       const view = editorRef.current?.view;
-      setPosition(offered && range && view ? selectionBox(view) : null);
+      setSelection(range && view ? selectionBox(view) : null);
     },
-    [offered, editorRef],
+    [editorRef],
   );
 
   const onAdd = useCallback(() => {
@@ -70,7 +72,7 @@ export function useStandardSelectionToolbar({
         translation: host.view?.state.doc.toString() ?? translationContent,
       }),
     );
-    setPosition(null);
+    setSelection(null);
   }, [host, editorRef, translationContent]);
 
   return { position, onSelectionChange, onAdd };

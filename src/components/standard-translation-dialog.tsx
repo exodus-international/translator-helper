@@ -38,6 +38,7 @@ import {
   updateStandardTranslationAction,
 } from '@/domain/standard-translation/standard-translation.actions';
 import type { StandardTranslationRow } from '@/domain/standard-translation/standard-translation.repository';
+import { isRefusal } from '@/lib/action-refusal';
 
 const GENERAL = 'general';
 
@@ -146,9 +147,10 @@ function EntryForm({
     };
     try {
       const saved = entry ? await update(entry.id, fields) : await create({ languageId: language.id, ...fields });
-      onSaved?.(saved);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The standard translation could not be saved');
+      if (isRefusal(saved)) setError(saved.refused.message);
+      else onSaved?.(saved);
+    } catch {
+      setError('The standard translation could not be saved');
     } finally {
       setSaving(false);
     }

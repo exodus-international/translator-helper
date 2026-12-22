@@ -17,6 +17,7 @@ import {
 import { moveStandardTranslationToGeneralAction } from '@/domain/standard-translation/standard-translation.actions';
 import type { StandardTranslationRow } from '@/domain/standard-translation/standard-translation.repository';
 import type { MoveKeep } from '@/domain/standard-translation/standard-translation.types';
+import { isRefusal, type Refusal } from '@/lib/action-refusal';
 import { capture } from '@/lib/analytics';
 import { entryLabel } from '@/domain/standard-translation/entry-label';
 
@@ -37,6 +38,7 @@ export function MoveToGeneralDialog({
   languageName,
   onOpenChange,
   onMoved,
+  onRefused,
   move = moveStandardTranslationToGeneralAction,
 }: {
   open: boolean;
@@ -45,6 +47,8 @@ export function MoveToGeneralDialog({
   languageName: string;
   onOpenChange: (open: boolean) => void;
   onMoved: () => void;
+  /** The entries changed since the dialog opened, so its question no longer stands. */
+  onRefused: (refusal: Refusal) => void;
   /** The action, replaceable so a test sees what would be sent. */
   move?: typeof moveStandardTranslationToGeneralAction;
 }) {
@@ -54,7 +58,8 @@ export function MoveToGeneralDialog({
     if (!pending) return;
     setMoving(true);
     try {
-      await move(pending.entry.id, keep ? { keep } : {});
+      const result = await move(pending.entry.id, keep ? { keep } : {});
+      if (isRefusal(result)) return onRefused(result);
       capture('standard_translation_moved', { kept: keep ?? 'project' });
       toast.success(
         keep === 'general'
@@ -62,8 +67,8 @@ export function MoveToGeneralDialog({
           : `“${entryLabel(pending.entry)}” now applies to all projects`,
       );
       onMoved();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The standard translation could not be moved');
+    } catch {
+      toast.error('The standard translation could not be moved');
     } finally {
       setMoving(false);
     }

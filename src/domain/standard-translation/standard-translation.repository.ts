@@ -1,3 +1,4 @@
+import { RefusedError } from '@/lib/action-refusal';
 import prisma from '@/lib/db';
 import type { Prisma } from '@/generated/prisma/client';
 import { SourceProjectStatus } from '@/generated/prisma/enums';
@@ -236,10 +237,10 @@ export async function getMoveConflict(id: string): Promise<StandardTranslationRo
 async function assertTargetLanguage(languageId: string) {
   const language = await prisma.language.findUnique({ where: { id: languageId }, select: { isSource: true } });
   if (!language) {
-    throw new Error('Language not found');
+    throw new RefusedError('Language not found');
   }
   if (language.isSource) {
-    throw new Error('Standard translations belong to the languages documents are translated into');
+    throw new RefusedError('Standard translations belong to the languages documents are translated into');
   }
 }
 
@@ -254,7 +255,7 @@ async function assertProjectInLanguage(sourceProjectId: string | null, languageI
     select: { id: true },
   });
   if (!translated) {
-    throw new Error('That project is not translated into this language');
+    throw new RefusedError('That project is not translated into this language');
   }
 }
 
@@ -274,7 +275,7 @@ async function rethrowDuplicate(error: unknown, languageId: string, sourceProjec
   const scope = sourceProjectId
     ? (await prisma.sourceProject.findUniqueOrThrow({ where: { id: sourceProjectId }, select: { name: true } })).name
     : `all projects in ${(await prisma.language.findUniqueOrThrow({ where: { id: languageId }, select: { name: true } })).name}`;
-  throw new Error(`A standard translation with this source already exists for ${scope}`);
+  throw new RefusedError(`A standard translation with this source already exists for ${scope}`);
 }
 
 /** `sourceKey` is derived here and nowhere else, so it always follows `sourceText`. */
@@ -313,7 +314,7 @@ export async function updateStandardTranslation(
 ): Promise<StandardTranslationRow> {
   const stored = await prisma.standardTranslation.findUnique({ where: { id }, select: { languageId: true } });
   if (!stored) {
-    throw new Error('Standard translation not found');
+    throw new RefusedError('Standard translation not found');
   }
   await assertProjectInLanguage(input.sourceProjectId, stored.languageId);
 
@@ -344,16 +345,16 @@ export async function moveStandardTranslationToGeneral(
       select: { languageId: true, sourceProjectId: true, sourceKey: true },
     });
     if (!entry) {
-      throw new Error('Standard translation not found');
+      throw new RefusedError('Standard translation not found');
     }
     if (entry.sourceProjectId === null) {
-      throw new Error('This standard translation already applies to all projects');
+      throw new RefusedError('This standard translation already applies to all projects');
     }
 
     const general = await findGeneralClash(tx, entry);
     if (general) {
       if (!keep) {
-        throw new Error('A standard translation with this source already exists for all projects: choose which to keep');
+        throw new RefusedError('A standard translation with this source already exists for all projects: choose which to keep');
       }
       if (keep === 'general') {
         await tx.standardTranslation.delete({ where: { id } });

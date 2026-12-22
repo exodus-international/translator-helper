@@ -6,6 +6,7 @@ import type { CodeEditorHandle } from '@/components/editor/code-editor';
 import { EditorImplementationProvider, type EditorComponent } from '@/components/editor/editor-implementation';
 import { SourceProjectStatus } from '@/generated/prisma/enums';
 import type { StandardTranslationRow } from '@/domain/standard-translation/standard-translation.repository';
+import { refuse, type Refusal } from '@/lib/action-refusal';
 import { StandardTranslationDialog, type StandardTranslationInitial } from './standard-translation-dialog';
 
 /**
@@ -52,7 +53,7 @@ function renderDialog({
   entry?: StandardTranslationRow;
   initial?: StandardTranslationInitial;
   hint?: string;
-  create?: () => Promise<never>;
+  create?: () => Promise<Refusal>;
 } = {}) {
   const calls: Calls = { create: [], update: [] };
   render(
@@ -177,11 +178,9 @@ test('an edit sends the entry without a language', async () => {
   });
 });
 
-test('an error from the action shows in the dialog', async () => {
+test('a refusal from the action shows in the dialog', async () => {
   renderDialog({
-    create: async () => {
-      throw new Error('A standard translation with this source already exists for all projects in Croatian');
-    },
+    create: async () => refuse('A standard translation with this source already exists for all projects in Croatian'),
   });
 
   fireEvent.change(sourceBox(), { target: { value: 'Glory be to the Father.' } });
@@ -191,4 +190,19 @@ test('an error from the action shows in the dialog', async () => {
   assert.ok(
     await screen.findByText('A standard translation with this source already exists for all projects in Croatian'),
   );
+});
+
+test("an unexpected error's own message, which production hides, is not shown", async () => {
+  renderDialog({
+    create: async () => {
+      throw new Error('Minified React error #441');
+    },
+  });
+
+  fireEvent.change(sourceBox(), { target: { value: 'Glory be to the Father.' } });
+  fireEvent.change(translationBox(), { target: { value: 'Slava Ocu.' } });
+  save();
+
+  assert.ok(await screen.findByText('The standard translation could not be saved'));
+  assert.equal(screen.queryByText(/Minified/), null);
 });

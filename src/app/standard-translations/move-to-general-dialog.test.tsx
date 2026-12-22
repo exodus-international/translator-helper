@@ -3,6 +3,7 @@ import test, { afterEach } from 'node:test';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { SourceProjectStatus } from '@/generated/prisma/enums';
 import type { StandardTranslationRow } from '@/domain/standard-translation/standard-translation.repository';
+import { refuse } from '@/lib/action-refusal';
 import { MoveToGeneralDialog } from './move-to-general-dialog';
 
 /**
@@ -45,6 +46,7 @@ function renderMove(conflict: StandardTranslationRow | null) {
       languageName="Croatian"
       onOpenChange={() => {}}
       onMoved={() => {}}
+      onRefused={() => {}}
       move={async (id, input) => {
         sent.push([id, input]);
         return generalEntry;
@@ -76,3 +78,26 @@ for (const { choice, conflict, sends } of [
     await waitFor(() => assert.deepEqual(sent, [[projectEntry.id, sends]]));
   });
 }
+
+test('a refused move is handed over rather than reported as moved', async () => {
+  const refusals: string[] = [];
+  let moved = false;
+  render(
+    <MoveToGeneralDialog
+      open
+      pending={{ entry: projectEntry, conflict: null }}
+      languageName="Croatian"
+      onOpenChange={() => {}}
+      onMoved={() => {
+        moved = true;
+      }}
+      onRefused={({ refused }) => refusals.push(refused.message)}
+      move={async () => refuse('Standard translation not found')}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Move to all projects' }));
+
+  await waitFor(() => assert.deepEqual(refusals, ['Standard translation not found']));
+  assert.equal(moved, false);
+});

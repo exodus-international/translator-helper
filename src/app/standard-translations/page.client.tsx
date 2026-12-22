@@ -44,6 +44,7 @@ import type {
 } from '@/domain/standard-translation/standard-translation.repository';
 import type { ScopeSelection } from '@/domain/standard-translation/standard-translation.types';
 import { formatExactDateTime, formatLastActive } from '@/lib/format';
+import { isRefusal, type Refusal } from '@/lib/action-refusal';
 import { buildListSearchParams, DEFAULT_PAGE_SIZE } from '@/lib/list-params';
 import { entryLabel } from '@/domain/standard-translation/entry-label';
 import { MoveToGeneralDialog, type PendingMove } from './move-to-general-dialog';
@@ -120,14 +121,21 @@ export default function StandardTranslationsClient({
     router.refresh();
   };
 
+  // A refused change means this list went stale: say why, and load it again.
+  const handleRefused = ({ refused }: Refusal) => {
+    toast.error(refused.message);
+    router.refresh();
+  };
+
   const handleDelete = async (entry: StandardTranslationRow) => {
     try {
-      await deleteStandardTranslationAction(entry.id);
+      const result = await deleteStandardTranslationAction(entry.id);
+      if (isRefusal(result)) return handleRefused(result);
       capture('standard_translation_deleted');
       toast.success(`“${entryLabel(entry)}” deleted`);
       router.refresh();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The standard translation could not be deleted');
+    } catch {
+      toast.error('The standard translation could not be deleted');
     }
   };
 
@@ -136,9 +144,10 @@ export default function StandardTranslationsClient({
   const handleMove = async (entry: StandardTranslationRow) => {
     try {
       const conflict = await getStandardTranslationMoveConflictAction(entry.id);
+      if (isRefusal(conflict)) return handleRefused(conflict);
       moving.show({ entry, conflict });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The standard translation could not be moved');
+    } catch {
+      toast.error('The standard translation could not be moved');
     }
   };
 
@@ -331,6 +340,10 @@ export default function StandardTranslationsClient({
         onMoved={() => {
           moving.hide();
           router.refresh();
+        }}
+        onRefused={(refusal) => {
+          moving.hide();
+          handleRefused(refusal);
         }}
       />
     </>
