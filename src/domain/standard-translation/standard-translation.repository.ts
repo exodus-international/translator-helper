@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
 import { RefusedError } from '@/lib/action-refusal';
 import prisma from '@/lib/db';
 import type { Prisma } from '@/generated/prisma/client';
 import { SourceProjectStatus } from '@/generated/prisma/enums';
 import { DEFAULT_PAGE_SIZE } from '@/lib/list-params';
 import { sourceKeyOf } from './match-form';
+import { sourceKeyHashOf } from './source-key-hash';
 import {
   defaultSelection,
   type CreateStandardTranslationInput,
@@ -218,9 +218,6 @@ async function rethrowDuplicate(error: unknown, languageId: string, sourceProjec
     : `all projects in ${(await prisma.language.findUniqueOrThrow({ where: { id: languageId }, select: { name: true } })).name}`;
   throw new RefusedError(`A standard translation with this source already exists for ${scope}`);
 }
-
-/** What the unique index holds for a `sourceKey`, which can be too long to index. */
-export const sourceKeyHashOf = (sourceKey: string): string => createHash('sha256').update(sourceKey).digest('hex');
 
 /** `sourceKey` and its hash are derived here and nowhere else, so they always follow `sourceText`. */
 function entryData(input: UpdateStandardTranslationInput) {
