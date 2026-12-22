@@ -123,8 +123,19 @@ export function applyAllButton(page: Page): Locator {
   return page.getByRole('button', { name: 'Apply all standard texts' });
 }
 
-/** Uses the standard text from the card that opens over a marked text in the translation. */
+/**
+ * Uses the standard text from the card that opens over a marked text in the translation.
+ *
+ * The editor marks the text on a scan of its own, which can finish after the
+ * panel lists it. A pointer already resting there opens nothing, so it leaves
+ * and comes back until the card is up.
+ */
 export async function useStandardTextFromCard(page: Page, text: string) {
-  await translationPane(page).getByText(text).first().hover();
-  await page.getByRole('button', { name: 'Use standard text' }).click();
+  const use = page.getByRole('button', { name: 'Use standard text' });
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await translationPane(page).getByText(text).first().hover();
+    await expect(use).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await use.click();
 }
