@@ -1,3 +1,4 @@
+import { RefusedError } from '@/lib/action-refusal';
 import { authorize } from '@/lib/authorize';
 import { getStandardTranslationById } from './standard-translation.repository';
 
@@ -17,7 +18,7 @@ export function createEntryPermissions<Entry extends { languageId: string }>(dep
    */
   async function authorizeEntry(id: string) {
     const entry = await deps.getEntry(id);
-    if (!entry) throw new Error('Standard translation not found');
+    if (!entry) throw new RefusedError('Standard translation not found');
 
     const { user } = await deps.authorize({ language: entry.languageId, role: 'member' });
     return { entry, user };
