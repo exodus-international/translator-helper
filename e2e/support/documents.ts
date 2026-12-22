@@ -22,6 +22,13 @@ const SEEDED = [
   { title: 'Day 2 - Discipline of Prayer', projectSlug: 'exodus90', slug: 'ex90-day-2', languageCode: 'sk' },
   { title: 'Day 1 - The Call', projectSlug: 'exodus90', slug: 'ex90-day-1', languageCode: 'hr' },
   { title: 'Day 3 - Fasting and Freedom', projectSlug: 'exodus90', slug: 'ex90-day-3', languageCode: 'cs' },
+  // Each holds one standard translations scenario. The last two are in review
+  // and approved in the seed, for the admin and for a read-only editor.
+  { title: 'Day 3 - Fasting and Freedom', projectSlug: 'exodus90', slug: 'ex90-day-3', languageCode: 'sk' },
+  { title: 'Day 14 - The Desert', projectSlug: 'exodus90', slug: 'ex90-day-14', languageCode: 'cs' },
+  { title: 'Friday of the First Week', projectSlug: 'lent2026', slug: 'lent-day-5', languageCode: 'cs' },
+  { title: 'Third Sunday of Lent', projectSlug: 'lent2026', slug: 'lent-day-20', languageCode: 'cs' },
+  { title: 'Ash Wednesday Reflection', projectSlug: 'lent2026', slug: 'lent-ash-wednesday', languageCode: 'cs' },
   // Approved in the seed, so deploy is the next step. Czech is deployed by
   // the admin; Slovak only shows a translator what is not offered.
   { title: 'Day 2 - Discipline of Prayer', projectSlug: 'exodus90', slug: 'ex90-day-2', languageCode: 'cs' },

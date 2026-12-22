@@ -145,7 +145,7 @@ Only these know about the DOM. Steps call them; scenarios never touch a selector
 | `support/editor.ts` | the editor library, entirely |
 | `support/status.ts` | the status control, its menu and its labels |
 | `support/threads.ts` | the feedback panel and thread cards |
-| `support/standard-translations.ts` | the standard translations page, its table and its dialog |
+| `support/standard-translations.ts` | the standard translations page, its table and dialogs, and the same entries inside a document |
 
 ## Stubs
 
@@ -215,7 +215,7 @@ the status control is named `Document status: <status>`, the editor panes are te
 
 ## Coverage today
 
-44 checks: 4 sign-ins during setup, then
+54 checks: 4 sign-ins during setup, then
 
 - **Authentication and onboarding** — sign in, wrong password, and three protected routes
   redirecting a signed-out visitor
@@ -225,7 +225,12 @@ the status control is named `Document status: <status>`, the editor panes are te
 - **Translation lifecycle** — starting a translation, a save surviving a reload, submitting for review
 - **AI translation** — a stubbed model filling an empty translation
 - **Standard translations** — a translator adding and editing an entry, another language's
-  team not seeing it, and a stubbed AI translation writing an entry as the team keeps it
+  team not seeing it, and a stubbed AI translation writing an entry as the team keeps it;
+  moving a project's entry over the general one it clashes with, deleting an entry, and
+  showing the entries of completed projects; in a document, adding an entry from selected
+  source text, applying the standard texts and keeping them after a save, the card on a
+  changed text and its undo, a reviewer using a standard text, and an approved translation
+  offering none of it
 - **Review and suggestions** — approval refused while feedback is open, applying a suggestion,
   approval succeeding once nothing is open, dismissing and reopening a comment
 - **Deploy** — an approved translation deployed against the stubbed GitHub API, its pull request

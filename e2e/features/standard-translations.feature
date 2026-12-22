@@ -26,3 +26,91 @@ Feature: Standard translations
     And the translation has been started
     When I ask the AI to translate
     Then the translation should read "## Ranní zamyšlení"
+
+  @reviewer
+  Scenario: Moving a project's entry to all projects replaces the general one it clashes with
+    Given I open the standard translations for Croatian
+    And I add the standard translation "Peace, general" of "Peace be with you." as "Mir s tobom."
+    And I add the standard translation "Peace, project" of "Peace be with you." as "Mir s vama." only for "Exodus90 2026"
+    When I move the standard translation "Peace, project" to all projects, keeping it over "Mir s tobom."
+    Then the standard translation "Peace, project" should apply to "All projects"
+    And there should be no standard translation "Peace, general"
+
+  @reviewer
+  Scenario: A deleted standard translation is gone after a reload
+    Given I open the standard translations for Croatian
+    And I add the standard translation "Hail Mary" of "Hail Mary, full of grace." as "Zdravo Marijo, milosti puna."
+    When I delete the standard translation "Hail Mary"
+    Then there should be no standard translation "Hail Mary"
+    When I reload the page
+    Then there should be no standard translation "Hail Mary"
+
+  @reviewer
+  Scenario: A completed project's entries are hidden until asked for
+    Given I open the standard translations for Croatian
+    When I add the standard translation "Retreat opening" of "Welcome to the silence." as "Dobro došli u tišinu." only for "Summer Retreat 2025"
+    Then there should be no standard translation "Retreat opening"
+    And I should be told that 1 entry of completed projects is hidden
+    When I show the entries of completed projects
+    Then the standard translation "Retreat opening" should read "Dobro došli u tišinu."
+
+  # The editor scenarios below each keep their own document, and an entry only
+  # that document's source holds.
+
+  @translator @business-critical
+  Scenario: Text selected in the source becomes a standard translation the document uses
+    Given I open "Day 3 - Fasting and Freedom" in Slovak
+    And the translation has been started
+    And I write "# Deň 3 - Pôst a sloboda" as the translation
+    When I select "Day 3 - Fasting and Freedom" in the source and add it as a standard translation
+    Then the new entry should start from "Day 3 - Fasting and Freedom" and "Deň 3 - Pôst a sloboda"
+    When I save the new entry as "Day 3 title"
+    Then the document should list "Day 3 title" as "Used"
+
+  @translator @business-critical
+  Scenario: Applying the standard texts from the panel is kept once saved
+    Given I open the standard translations for Czech
+    And I add the standard translation "Day 14 title" of "Day 14 - The Desert" as "Den 14 - Na poušti"
+    And I open "Day 14 - The Desert" in Czech
+    And the translation has been started
+    When I write "# Den 14 - V poušti" as the translation
+    Then the document should list "Day 14 title" as "Changed"
+    When I apply all standard texts
+    Then the translation should read "# Den 14 - Na poušti"
+    And the document should list "Day 14 title" as "Used"
+    When I save the translation
+    Then I should see that my work is saved
+    When I reload the page
+    Then the translation should read "# Den 14 - Na poušti"
+
+  @translator
+  Scenario: The card on a changed text writes the standard text in, and one undo takes it back
+    Given I open the standard translations for Czech
+    And I add the standard translation "First Friday" of "Friday of the First Week" as "Pátek prvního týdne postního"
+    And I open "Friday of the First Week" in Czech
+    And the translation has been started
+    When I write "# Pátek prvního týdne" as the translation
+    Then the document should list "First Friday" as "Changed"
+    When I use the standard text from the card on "Pátek prvního týdne"
+    Then the translation should read "# Pátek prvního týdne postního"
+    When I undo in the translation
+    Then the translation should not read "postního"
+
+  @admin
+  Scenario: A reviewer uses a standard text without first entering edit mode
+    Given I open the standard translations for Czech
+    And I add the standard translation "Third Sunday" of "Third Sunday of Lent" as "Třetí neděle postní doby"
+    And I open "Third Sunday of Lent" in Czech
+    Then its status should be "PENDING_REVIEW"
+    And the document should list "Third Sunday" as "Changed"
+    When I use the standard text of "Third Sunday"
+    Then the translation should read "# Třetí neděle postní doby"
+
+  @translator
+  Scenario: An approved translation lists its standard translations but can't be changed by them
+    Given I open the standard translations for Czech
+    And I add the standard translation "Beginning of Lent" of "The Beginning of Lent" as "Začátek svatého postního období"
+    When I open "Ash Wednesday Reflection" in Czech
+    Then its status should be "APPROVED"
+    And the document should list "Beginning of Lent" as "Changed"
+    And using standard texts should not be offered
