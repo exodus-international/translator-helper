@@ -51,6 +51,8 @@ const unchanged = (content: string, notices: string[] = []): PreparedStandardTra
 });
 
 const LAYOUT_WARNINGS: Record<LayoutNotice, (label: string) => string> = {
+  'lines-differ': (label) =>
+    `"${label}" takes a different number of lines than in the source; check that the text below it is still in line.`,
   'pause-moved': (label) => `A pause marker inside "${label}" was moved to its end; check where it belongs.`,
   'formatting-differs': (label) => `The formatting inside "${label}" differs from the standard; check it.`,
 };

@@ -18,12 +18,12 @@ test('the Glory Be maps line for line, keeping the blockquote, italics and pause
   });
 });
 
-test('a single italic line keeps the entry’s lines inside one italic span', () => {
+test('an occurrence on one line keeps to one line, the entry’s lines joined', () => {
   const occurrence =
     '*Glory be to the Father, and to the Son, and to the Holy Spirit, as it was in the beginning, is now, and ever shall be, world without end. Amen.*';
 
   assert.deepEqual(renderInLayout(occurrence, GLORY_BE_HR), {
-    text: '*Slava Ocu i Sinu i Duhu Svetomu.\nKako bijaše na početku, tako i sada i vazda i u vijeke vjekova. Amen.*',
+    text: '*Slava Ocu i Sinu i Duhu Svetomu. Kako bijaše na početku, tako i sada i vazda i u vijeke vjekova. Amen.*',
     notices: [],
   });
 });
@@ -31,11 +31,9 @@ test('a single italic line keeps the entry’s lines inside one italic span', ()
 // ─── Prefixes ─────────────────────────────────────────────
 
 test('a list marker goes on the first line only, the entry’s other lines indented into the item', () => {
-  const occurrence = '1. Glory be to the Father, and to the Son, and to the Holy Spirit. Amen.';
-
-  assert.deepEqual(renderInLayout(occurrence, GLORY_BE_HR), {
-    text: '1. Slava Ocu i Sinu i Duhu Svetomu.\n   Kako bijaše na početku, tako i sada i vazda i u vijeke vjekova. Amen.',
-    notices: [],
+  assert.deepEqual(renderInLayout('1. Glory be to the Father,\n   and to the Son.', 'Slava\nOcu\ni Sinu.'), {
+    text: '1. Slava\n   Ocu\n   i Sinu.',
+    notices: ['lines-differ'],
   });
 });
 
@@ -56,9 +54,9 @@ test('text after a heading is not indented under it', () => {
 });
 
 test('indentation goes on every line of the entry', () => {
-  assert.deepEqual(renderInLayout('  Glory be to the Father. Amen.', GLORY_BE_HR), {
-    text: '  Slava Ocu i Sinu i Duhu Svetomu.\n  Kako bijaše na početku, tako i sada i vazda i u vijeke vjekova. Amen.',
-    notices: [],
+  assert.deepEqual(renderInLayout('  Glory be to the Father,\n  and to the Son.', 'Slava\nOcu\ni Sinu.'), {
+    text: '  Slava\n  Ocu\n  i Sinu.',
+    notices: ['lines-differ'],
   });
 });
 
@@ -105,7 +103,7 @@ test('a pause marker stays on its own line when the line counts match', () => {
 test('a pause marker moves to the end of the last line, with a notice, when the line counts differ', () => {
   assert.deepEqual(renderInLayout(PAUSED, 'Slava Ocu\ni Sinu\ni Duhu Svetomu.'), {
     text: '> Slava Ocu\n> i Sinu\n> i Duhu Svetomu. <!-- pause-duration="5s" -->',
-    notices: ['pause-moved'],
+    notices: ['lines-differ', 'pause-moved'],
   });
 });
 
@@ -119,7 +117,24 @@ test('hard breaks stay on their lines when the line counts match', () => {
 test('the hard break every line had breaks the entry’s lines when the line counts differ', () => {
   assert.deepEqual(renderInLayout('Glory be to the Father,\\\nand to the Son.', 'Slava\nOcu\ni Sinu.'), {
     text: 'Slava\\\nOcu\\\ni Sinu.',
-    notices: [],
+    notices: ['lines-differ'],
+  });
+});
+
+test('a comment inside a line goes to the end of the text, with a notice', () => {
+  const pause = '<!-- pause-duration="2s" -->';
+
+  assert.deepEqual(renderInLayout(`*Glory be to the Father, ${pause} and to the Son.*`, 'Slava Ocu\ni Sinu.'), {
+    text: `*Slava Ocu i Sinu.* ${pause}`,
+    notices: ['pause-moved'],
+  });
+  assert.deepEqual(renderInLayout(`Glory be ${pause} to the Father,\nand to the Son.`, 'Slava Ocu\ni Sinu.'), {
+    text: `Slava Ocu\ni Sinu. ${pause}`,
+    notices: ['pause-moved'],
+  });
+  assert.deepEqual(renderInLayout(`Glory be ${pause} to the Father,\nand to the Son.`, 'Slava\nOcu\ni Sinu.'), {
+    text: `Slava\nOcu\ni Sinu. ${pause}`,
+    notices: ['lines-differ', 'pause-moved'],
   });
 });
 
@@ -133,9 +148,9 @@ test('stanza breaks come from the occurrence when its shape matches the entry’
 });
 
 test('stanza breaks come from the entry when the shapes differ, as `>` lines in a blockquote', () => {
-  assert.deepEqual(renderInLayout('> Glory be to the Father', 'Slava\n\nOcu'), {
+  assert.deepEqual(renderInLayout('> Glory be\n> to the Father', 'Slava\n\nOcu'), {
     text: '> Slava\n>\n> Ocu',
-    notices: [],
+    notices: ['lines-differ'],
   });
 });
 
@@ -166,13 +181,9 @@ test('formatting inside the entry that the occurrence lacks gives a notice, and 
 
 // ─── No layout ────────────────────────────────────────────
 
-const PLAIN: [name: string, occurrence: string][] = [
-  ['the line counts match', 'Glory be to the Father,\nand to the Son.'],
-  ['the line counts differ', 'Glory be to the Father, and to the Son.'],
-];
-
-for (const [name, occurrence] of PLAIN) {
-  test(`a plain occurrence gives the entry unchanged when ${name}`, () => {
-    assert.deepEqual(renderInLayout(occurrence, GLORY_BE_HR), { text: GLORY_BE_HR, notices: [] });
+test('a plain occurrence gives the entry unchanged', () => {
+  assert.deepEqual(renderInLayout('Glory be to the Father,\nand to the Son.', GLORY_BE_HR), {
+    text: GLORY_BE_HR,
+    notices: [],
   });
-}
+});
