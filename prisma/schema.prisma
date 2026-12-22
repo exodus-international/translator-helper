@@ -317,6 +317,8 @@ model StandardTranslation {
   sourceText      String         @db.Text
   /// The simplified form matching uses, computed from `sourceText` on the server.
   sourceKey       String         @db.Text
+  /// SHA-256 of `sourceKey`, for the unique index: Postgres can't index a text as long as a litany.
+  sourceKeyHash   String
   targetText      String         @db.Text
   /// Verbatim everywhere, even inside a sentence ("Amen", "Exodus 90").
   fixedForm       Boolean        @default(false)
@@ -332,7 +334,7 @@ model StandardTranslation {
   // general entries of a language can't share a source. Prisma can't express
   // that; keep the clause if this index is ever regenerated.
   // Leads with languageId, so it also serves the per-language lists.
-  @@unique([languageId, sourceProjectId, sourceKey])
+  @@unique([languageId, sourceProjectId, sourceKeyHash], map: "standard_translation_scope_sourceKeyHash_key")
   @@index([sourceProjectId])
   @@map("standard_translation")
 }
