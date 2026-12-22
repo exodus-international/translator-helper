@@ -34,8 +34,8 @@ test('the detail line says where the entry is and what is wrong with it', () => 
     [item('changed', { lines: [7, 8], changedWords: 1 }), 'Lines 7–8 · 1 word differs'],
     [item('changed', { lines: [7, 7], changedWords: 3 }), 'Line 7 · 3 words differ'],
     [item('changed', { lines: [7, 7], changedWords: 0 }), 'Line 7 · written differently'],
-    [item('missing', { lines: [14, 14] }), 'In the source on line 14, not found in the translation'],
-    [item('missing', { lines: [7, 8] }), 'In the source on lines 7–8, not found in the translation'],
+    [item('missing', { lines: [14, 14] }), 'In the source on line 14, not found on the same line of the translation'],
+    [item('missing', { lines: [7, 8] }), 'In the source on lines 7–8, not found on the same lines of the translation'],
   ];
   for (const [row, detail] of cases) assert.equal(standardRowDetail(row), detail);
 });

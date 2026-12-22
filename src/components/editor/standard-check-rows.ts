@@ -18,7 +18,10 @@ export function standardRowName(item: StandardRowItem): string {
 export function standardRowDetail(item: StandardRowItem): string {
   const { firstLine, lastLine } = item.source;
   const lines = firstLine === lastLine ? `line ${firstLine}` : `lines ${firstLine}–${lastLine}`;
-  if (item.state === 'missing') return `In the source on ${lines}, not found in the translation`;
+  // Says where it was looked for: the same words on another line don't count.
+  if (item.state === 'missing') {
+    return `In the source on ${lines}, not found on the same ${firstLine === lastLine ? 'line' : 'lines'} of the translation`;
+  }
 
   const where = `${lines[0].toUpperCase()}${lines.slice(1)}`;
   if (item.state === 'used') return `${where} · ${item.kind}`;

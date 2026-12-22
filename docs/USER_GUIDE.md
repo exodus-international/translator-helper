@@ -245,7 +245,7 @@ Each language team keeps a dictionary of **standard translations**: prayers, for
 same way, such as the *Glory Be* or *Liturgy of the Hours*. An entry applies to every project in the language, or to one
 project only; a project entry wins over a general one with the same source.
 
-- **Standard translations** in the sidebar lists the dictionary, one tab per language. Every member of the language team
+- **Standard translations** in the sidebar lists the dictionary of one language at a time. Every member of the language team
   can add, edit, delete and move entries. Entries of completed projects are not listed.
 - To add one from a document, select the text in the **source** pane and choose **Add standard translation**. The
   translation is taken from the same lines of your translation; check it before saving. Layout (blockquote markers,
@@ -261,7 +261,9 @@ standard translation. Warnings after the draft say what to check.
 **In the editor**, the translation highlights standard text: a solid violet highlight where it is used as written, a
 dotted violet underline for a term, and amber where the translation differs from the standard. Hover a highlight for its
 card; **Use standard text** writes the standard wording in, in one undo step. The **Standard translations** card in the
-document panel lists every standard text the source uses (Used, Changed or Missing) and can apply them all at once.
+document panel lists every standard text the source uses, each looked for on the same line of the translation: Used,
+Changed or Missing. It can write the standard wording over the Changed ones, one by one or all at once; a Missing one you
+add yourself, where it belongs in the sentence.
 
 ### Saving and Submitting
 

@@ -8,7 +8,8 @@ import {
   changeStandardTranslation,
   deleteStandardTranslation,
   entryRow,
-  languageTab,
+  languageOption,
+  languageSelect,
   moveOverGeneralEntry,
   newEntryDialog,
   openStandardTranslations,
@@ -46,13 +47,14 @@ Then(
   },
 );
 
-Then('there should be a {string} tab', async ({ page }, language: string) => {
-  await expect(languageTab(page, language)).toBeVisible();
-});
-
-Then('there should be no {string} tab', async ({ page }, language: string) => {
-  await expect(languageTab(page, language)).toHaveCount(0);
-});
+Then(
+  'I should be able to choose {string} but not {string}',
+  async ({ page }, offered: string, missing: string) => {
+    await languageSelect(page).click();
+    await expect(languageOption(page, offered)).toBeVisible();
+    await expect(languageOption(page, missing)).toHaveCount(0);
+  },
+);
 
 When(
   'I add the standard translation {string} of {string} as {string} only for {string}',
@@ -130,6 +132,6 @@ When('I undo in the translation', async ({ page }) => {
 });
 
 Then('using standard texts should not be offered', async ({ page }) => {
-  await expect(applyAllButton(page)).toBeDisabled();
+  await expect(applyAllButton(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Use', exact: true })).toHaveCount(0);
 });

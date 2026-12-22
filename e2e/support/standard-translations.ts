@@ -4,10 +4,10 @@ import { translationPane } from './editor';
 /**
  * Drives the Standard translations page and its add/edit dialog.
  *
- * Languages are tabs and entries are table rows named by their text, so both
- * are reached by role. A row's actions are buttons named after its entry. The
- * document panel's card and the hover card in the editor are here too: they are
- * the same entries, met inside a document.
+ * The language is picked from a select and entries are table rows named by
+ * their text, so both are reached by role. A row's actions are buttons named
+ * after its entry. The document panel's card and the hover card in the editor
+ * are here too: they are the same entries, met inside a document.
  */
 
 /** The dialog's translation field, which is named after the language. */
@@ -17,14 +17,19 @@ export async function openStandardTranslations(page: Page, language?: string) {
   await page.goto('/standard-translations');
   await expect(page.getByRole('heading', { name: 'Standard translations' })).toBeVisible();
   if (language) {
-    const tab = languageTab(page, language);
-    await tab.click();
-    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await languageSelect(page).click();
+    await languageOption(page, language).click();
+    // The select follows the page's address, so it changes once the language's entries are there.
+    await expect(languageSelect(page)).toHaveText(language);
   }
 }
 
-export function languageTab(page: Page, language: string): Locator {
-  return page.getByRole('tab', { name: language, exact: true });
+export function languageSelect(page: Page): Locator {
+  return page.getByRole('combobox', { name: 'Language' });
+}
+
+export function languageOption(page: Page, language: string): Locator {
+  return page.getByRole('option', { name: language, exact: true });
 }
 
 export function entryRow(page: Page, name: string): Locator {
