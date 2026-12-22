@@ -46,15 +46,18 @@ export function resolveInstructionsAccess<T extends InstructionsLanguage>(params
 
 /**
  * The language the page opens on: the one asked for when the viewer has it,
- * otherwise the first they can see.
+ * otherwise the first they are a member of, otherwise the first they can see.
+ * Membership only matters for admins, who see every language, not just theirs.
  */
 export function resolveSelectedLanguage<T extends InstructionsLanguage>(
   languages: T[],
   requestedCode?: string | null,
+  memberLanguageIds: string[] = [],
 ): T | null {
-  if (languages.length === 0) {
-    return null;
-  }
-
-  return languages.find((language) => language.code === requestedCode) ?? languages[0];
+  return (
+    languages.find((language) => language.code === requestedCode) ??
+    languages.find((language) => memberLanguageIds.includes(language.id)) ??
+    languages[0] ??
+    null
+  );
 }
