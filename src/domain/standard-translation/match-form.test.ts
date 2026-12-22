@@ -315,3 +315,27 @@ for (const [source, translation, text] of LISTS) {
     assert.ok(stripped.removed.includes('list'));
   });
 }
+
+// ─── <br> ─────────────────────────────────────────────────
+
+const PHRASES = ['Our Father, who art in heaven,', 'hallowed be thy name;', 'thy kingdom come.'];
+const WITH_BREAK_TAGS: [where: string, text: string][] = [
+  ['at the ends of lines', PHRASES.join('<br>\n')],
+  ['before a pause marker', PHRASES.join('<br> <!-- pause -->\n')],
+  ['between phrases on one line', PHRASES.join('<br/>')],
+  ['between phrases, with spaces', PHRASES.join(' <BR /> ')],
+  ['on lines of their own', PHRASES.join('\n<br />\n')],
+  ['in an italic blockquote', `> *${PHRASES.join('<br>\n> ')}*`],
+];
+for (const [where, text] of WITH_BREAK_TAGS) {
+  test(`<br> ${where} is a line break, not wording`, () => {
+    assert.equal(sourceKeyOf(text), sourceKeyOf(PHRASES.join('\n')));
+    const { text: stripped, removed } = stripLayout(text);
+    assert.equal(stripped, PHRASES.join('\n'));
+    assert.ok(removed.includes('hard-break'));
+  });
+}
+
+test('a <br> inside a comment is part of the comment', () => {
+  assert.deepEqual(stripLayout('Amen. <!-- a <br> b -->'), { text: 'Amen.', removed: ['comment'] });
+});

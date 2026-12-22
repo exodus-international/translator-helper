@@ -257,6 +257,22 @@ test('a match may sit right next to a Scripture placeholder', () => {
   assert.equal(findOccurrences('{{bible:1}} Amen.', [entry('Amen')]).length, 1);
 });
 
+// ─── <br> ─────────────────────────────────────────────────
+
+test('a text on lines that end in <br>, or divided by them, takes its whole lines', () => {
+  for (const text of ['Glory be,<br>\nand to the Son.<br>', 'Glory be,<br>and to the Son.', 'Glory be,\n<br>\nand to the Son.']) {
+    const [found] = findOccurrences(text, [entry('Glory be,\nand to the Son.')]);
+    assert.equal(found.kind, 'verbatim');
+    assert.deepEqual(found.lines, { from: 0, to: text.length });
+  }
+});
+
+test('a <br> starts and ends a line, so a text between two stands alone', () => {
+  assert.equal(kindOf('Now pray<br>Glory Be<br/>and rest.', 'Glory Be'), 'verbatim');
+  assert.equal(kindOf('Now pray the Glory Be<br/>and rest.', 'Glory Be'), 'term');
+  assert.equal(kindOf('<br>Now pray the Glory Be and rest.<br>', 'Glory Be'), 'term');
+});
+
 // ─── Addresses and tags ───────────────────────────────────
 
 const ADDRESSES: [where: string, text: string][] = [

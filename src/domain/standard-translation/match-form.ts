@@ -69,6 +69,8 @@ const LIST = /^(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)/;
 const NUMBER = /^\d{1,9}[.)](?=[ \t])/;
 const HEADING = /^#{1,6}(?:[ \t]+|$)/;
 const DELIMITER_RUN = /\*+|_+/g;
+/** `<br>`, a hard break wherever it stands: at a line's end, on a line of its own, or between two phrases on one line. */
+export const BREAK_TAG = /<br[ \t]*\/?>/gi;
 
 const isBlank = (char: string | undefined) => char === undefined || BLANK.test(char);
 const isWord = (char: string | undefined) => char !== undefined && WORD.test(char);
@@ -160,7 +162,13 @@ function readLayout(raw: string, { translationOf }: LayoutOptions = {}): { lines
     open = raw.indexOf('<!--', span.to);
   }
   const commentAt = (i: number): Span | undefined => comments[commentOf[i]];
-  const isFiller = (i: number) => isBlank(raw[i]) || commentOf[i] !== -1;
+  const inBreakTag = new Uint8Array(raw.length);
+  for (const { index, 0: tag } of raw.matchAll(BREAK_TAG)) {
+    if (commentOf[index] !== -1) continue;
+    inBreakTag.fill(1, index, index + tag.length);
+    cuts.push({ from: index, to: index + tag.length, part: 'hard-break' });
+  }
+  const isFiller = (i: number) => isBlank(raw[i]) || commentOf[i] !== -1 || inBreakTag[i] === 1;
 
   const texts = raw.split('\n');
   const lines: Line[] = [];
@@ -241,9 +249,13 @@ function readLayout(raw: string, { translationOf }: LayoutOptions = {}): { lines
 const numbersIn = (raw: string): (string | null)[] =>
   readLayout(raw).lines.flatMap((line) => (line.blank ? [] : [line.number]));
 
+const DROPPED = 1;
+/** Dropped, but a line ends there, so the words on its two sides stay apart. */
+const BREAK = 2;
+
 function droppedBy(length: number, cuts: Cut[]): Uint8Array {
   const dropped = new Uint8Array(length);
-  for (const cut of cuts) dropped.fill(1, cut.from, cut.to);
+  for (const cut of cuts) dropped.fill(cut.part === 'hard-break' ? BREAK : DROPPED, cut.from, cut.to);
   return dropped;
 }
 
@@ -259,7 +271,7 @@ const FOLD = new Map<string, string>([
 
 /**
  * The text as matching sees it, with a map back to the raw text: Markdown
- * emphasis, line prefixes, comments and hard-break backslashes dropped;
+ * emphasis, line prefixes, comments and hard breaks (`\\`, `<br>`) dropped;
  * quotes and dashes unified; whitespace collapsed to one space and trimmed;
  * lower case.
  *
@@ -283,11 +295,11 @@ export function toMatchForm(raw: string, options?: LayoutOptions): { key: string
     const char = String.fromCodePoint(raw.codePointAt(i)!);
     const next = i + char.length;
     // Layout between words is no space: "Glory<!-- -->be" is one word.
-    if (dropped[i]) {
+    if (dropped[i] === DROPPED) {
       i = next;
       continue;
     }
-    if (isBlank(char)) {
+    if (dropped[i] === BREAK || isBlank(char)) {
       if (key && space < 0) space = i;
     } else {
       if (space >= 0) {
@@ -331,7 +343,16 @@ export function stripLayout(raw: string, options?: LayoutOptions): { text: strin
     }
     if (line.from >= line.to) continue;
     let text = '';
+    let broken = false;
     for (let i = line.from; i < line.to; i++) {
+      // `<br>` between two phrases breaks the line there, spaces around it dropped.
+      if (dropped[i] === BREAK) {
+        if (!broken) text = `${text.trimEnd()}\n`;
+        broken = true;
+        continue;
+      }
+      if (broken && (dropped[i] || isBlank(raw[i]))) continue;
+      broken = false;
       // A comment between words leaves one space, not two.
       if (dropped[i] || (raw[i] === ' ' && dropped[i - 1] && text.endsWith(' '))) continue;
       text += raw[i];
