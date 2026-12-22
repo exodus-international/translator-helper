@@ -14,6 +14,7 @@ import { SourceProjectStatus } from '@/generated/prisma/enums';
 import prisma from '@/lib/db';
 import { SEEDED_USERS, seededLanguage, seededUser } from '../../../tests/seeded';
 import { sourceKeyOf } from './match-form';
+import { sourceKeyHashOf } from './source-key-hash';
 import {
   createStandardTranslation,
   deleteStandardTranslation,
@@ -128,6 +129,24 @@ describe('createStandardTranslation and updateStandardTranslation', () => {
       await assert.rejects(d.add({ sourceText: 'glory be' }), {
         message: `A standard translation with this source already exists for all projects in ${d.language.name}`,
       });
+    } finally {
+      await d.cleanup();
+    }
+  });
+
+  it('saves a source as long as the form allows, and still refuses a second one', async () => {
+    const d = await dictionary();
+    // Varied text: a repeated word compresses enough to fit any index.
+    let litany = '';
+    while (litany.length < 20_000) litany += `${randomUUID()} `;
+    litany = litany.slice(0, 20_000).trim();
+    try {
+      const saved = await d.add({ sourceText: litany });
+      assert.equal(saved.sourceText, litany);
+      await assert.rejects(d.add({ sourceText: litany.toUpperCase() }), {
+        message: `A standard translation with this source already exists for all projects in ${d.language.name}`,
+      });
+      await d.add({ sourceText: `${litany.slice(0, -1)}#` });
     } finally {
       await d.cleanup();
     }
@@ -340,7 +359,14 @@ describe('listStandardTranslations', () => {
       await prisma.standardTranslation.createMany({
         data: Array.from({ length: 26 }, (_, i) => {
           const sourceText = `Entry ${String(i).padStart(2, '0')}`;
-          return { languageId: d.language.id, sourceText, sourceKey: sourceKeyOf(sourceText), targetText: 'x' };
+          const sourceKey = sourceKeyOf(sourceText);
+          return {
+            languageId: d.language.id,
+            sourceText,
+            sourceKey,
+            sourceKeyHash: sourceKeyHashOf(sourceKey),
+            targetText: 'x',
+          };
         }),
       });
       const selection = { includeGeneral: true, projectIds: [] };

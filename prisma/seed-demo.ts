@@ -22,6 +22,7 @@ import {
 } from '../src/generated/prisma/client';
 import { daysAgo, daysFromNow } from './seed-data/datasets';
 import { sourceKeyOf } from '../src/domain/standard-translation/match-form';
+import { sourceKeyHashOf } from '../src/domain/standard-translation/source-key-hash';
 import { REQUIRED_DATABASE } from '../tests/test-database';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -208,13 +209,17 @@ async function main() {
   const czech = await prisma.language.findUniqueOrThrow({ where: { code: 'cs' }, select: { id: true } });
   await prisma.standardTranslation.deleteMany({ where: { languageId: czech.id } });
   await prisma.standardTranslation.createMany({
-    data: STANDARD_CS.map((entry) => ({
-      ...entry,
-      languageId: czech.id,
-      sourceKey: sourceKeyOf(entry.sourceText),
-      createdById: translator.id,
-      updatedById: translator.id,
-    })),
+    data: STANDARD_CS.map((entry) => {
+      const sourceKey = sourceKeyOf(entry.sourceText);
+      return {
+        ...entry,
+        languageId: czech.id,
+        sourceKey,
+        sourceKeyHash: sourceKeyHashOf(sourceKey),
+        createdById: translator.id,
+        updatedById: translator.id,
+      };
+    }),
   });
   await prisma.documentVersion.update({
     where: { id: midpointCs.id },

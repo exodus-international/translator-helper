@@ -4,6 +4,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import { SourceProjectStatus } from '@/generated/prisma/enums';
 import { DEFAULT_PAGE_SIZE } from '@/lib/list-params';
 import { sourceKeyOf } from './match-form';
+import { sourceKeyHashOf } from './source-key-hash';
 import {
   defaultSelection,
   type CreateStandardTranslationInput,
@@ -207,11 +208,11 @@ export async function listStandardTranslations(params: {
 
 async function findGeneralClash(
   client: Client,
-  entry: { languageId: string; sourceProjectId: string | null; sourceKey: string },
+  entry: { languageId: string; sourceProjectId: string | null; sourceKeyHash: string },
 ): Promise<StandardTranslationRow | null> {
   if (entry.sourceProjectId === null) return null;
   return client.standardTranslation.findFirst({
-    where: { languageId: entry.languageId, sourceProjectId: null, sourceKey: entry.sourceKey },
+    where: { languageId: entry.languageId, sourceProjectId: null, sourceKeyHash: entry.sourceKeyHash },
     select: rowSelect,
   });
 }
@@ -224,7 +225,7 @@ async function findGeneralClash(
 export async function getMoveConflict(id: string): Promise<StandardTranslationRow | null> {
   const entry = await prisma.standardTranslation.findUnique({
     where: { id },
-    select: { languageId: true, sourceProjectId: true, sourceKey: true },
+    select: { languageId: true, sourceProjectId: true, sourceKeyHash: true },
   });
   return entry ? findGeneralClash(prisma, entry) : null;
 }
@@ -263,7 +264,7 @@ async function assertProjectInLanguage(sourceProjectId: string | null, languageI
 
 /**
  * Two entries of one scope can't share a source (the unique index on
- * language, project and `sourceKey`, null project included). Prisma reports
+ * language, project and the hash of `sourceKey`, null project included). Prisma reports
  * the collision as a P2002 naming the index; this turns it into a sentence
  * that says where the existing entry is, as `rethrowUniqueViolation` does for
  * projects.
@@ -280,13 +281,15 @@ async function rethrowDuplicate(error: unknown, languageId: string, sourceProjec
   throw new RefusedError(`A standard translation with this source already exists for ${scope}`);
 }
 
-/** `sourceKey` is derived here and nowhere else, so it always follows `sourceText`. */
+/** `sourceKey` and its hash are derived here and nowhere else, so they always follow `sourceText`. */
 function entryData(input: UpdateStandardTranslationInput) {
+  const sourceKey = sourceKeyOf(input.sourceText);
   return {
     sourceProjectId: input.sourceProjectId,
     name: input.name,
     sourceText: input.sourceText,
-    sourceKey: sourceKeyOf(input.sourceText),
+    sourceKey,
+    sourceKeyHash: sourceKeyHashOf(sourceKey),
     targetText: input.targetText,
     fixedForm: input.fixedForm,
     note: input.note,
@@ -344,7 +347,7 @@ export async function moveStandardTranslationToGeneral(
   return prisma.$transaction(async (tx) => {
     const entry = await tx.standardTranslation.findUnique({
       where: { id },
-      select: { languageId: true, sourceProjectId: true, sourceKey: true },
+      select: { languageId: true, sourceProjectId: true, sourceKeyHash: true },
     });
     if (!entry) {
       throw new RefusedError('Standard translation not found');

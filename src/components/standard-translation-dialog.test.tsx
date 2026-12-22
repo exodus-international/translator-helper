@@ -98,6 +98,18 @@ test('text typed with layout is saved as its wording, and the dialog says what i
   });
 });
 
+test('a translation that starts with an ordinal number keeps it', async () => {
+  const calls = renderDialog();
+
+  fireEvent.change(sourceBox(), { target: { value: 'Third Sunday of Lent' } });
+  fireEvent.change(translationBox(), { target: { value: '3. neděle postní' } });
+
+  assert.equal(screen.queryAllByText(/left out/).length, 0);
+  save();
+  await waitFor(() => assert.equal(calls.create.length, 1));
+  assert.equal((calls.create[0] as { targetText: string }).targetText, '3. neděle postní');
+});
+
 test('plain wording shows no notice', () => {
   renderDialog();
 
@@ -141,6 +153,27 @@ test('text picked out of a document starts the dialog, says where it came from a
     fixedForm: false,
     note: '',
   });
+});
+
+test('other line counts are said until they are the same', () => {
+  renderDialog();
+  const differ = () => screen.queryByText(/^The source has/)?.textContent?.split('.')[0] ?? null;
+  const type = (source: string, translation: string) => {
+    fireEvent.change(sourceBox(), { target: { value: source } });
+    fireEvent.change(translationBox(), { target: { value: translation } });
+  };
+
+  type('Glory be to the Father,\nand to the Son.', '');
+  assert.equal(differ(), null);
+  type('Glory be to the Father,\nand to the Son.', 'Slava\nOcu\ni Sinu.');
+  assert.equal(differ(), 'The source has 2 lines, the translation has 3 lines');
+  type('Glory be to the Father,\nand to the Son.', 'Slava Ocu\ni Sinu.');
+  assert.equal(differ(), null);
+  // The blank line between stanzas counts; the ones at the end don't.
+  type('Glory be to the Father,\nand to the Son.', 'Slava Ocu\n\ni Sinu.\n\n');
+  assert.equal(differ(), 'The source has 2 lines, the translation has 3 lines');
+  type('Glory be to the Father.', 'Slava Ocu\ni Sinu.');
+  assert.equal(differ(), 'The source has 1 line, the translation has 2 lines');
 });
 
 test('an edit sends the entry without a language', async () => {
