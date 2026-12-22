@@ -10,7 +10,9 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { toast } from 'sonner';
 import { StandardTranslationDialog } from '@/components/standard-translation-dialog';
 import { getStandardTranslationsForDocumentAction } from '@/domain/standard-translation/standard-translation.actions';
+import { scriptureRanges, type TextRange } from '@/domain/scripture/passages';
 import type { StandardTranslationEditorEntry } from '@/domain/standard-translation/standard-translation.repository';
+import { useScriptureHost, type ScriptureHost } from './scripture-context';
 import { StandardContext, type StandardHost } from './standard-host';
 import type { StandardPrefill } from './standard-selection-prefill';
 
@@ -18,6 +20,45 @@ type Loaded = Awaited<ReturnType<typeof getStandardTranslationsForDocumentAction
 
 /** What the provider's dialog is open on, if anything. */
 type DialogState = { entry: StandardTranslationEditorEntry } | { prefill: StandardPrefill } | null;
+
+type SourceScripture = Pick<
+  ScriptureHost,
+  'bible' | 'bibleError' | 'sourcePassages' | 'sourceReading' | 'sourceSettled' | 'sourceUnchecked'
+>;
+
+const NO_SCRIPTURE: readonly TextRange[] = [];
+const NO_BIBLE: SourceScripture = {
+  bible: null,
+  bibleError: false,
+  sourcePassages: new Map(),
+  sourceReading: null,
+  sourceSettled: true,
+  sourceUnchecked: 0,
+};
+
+/**
+ * Where the source holds Scripture, as the AI translation takes it out before
+ * it uses the entries. A language known to have no Bible has its Scripture
+ * translated like any text, so nothing is kept from the entries.
+ */
+export function sourceScripture(source: string, scripture: SourceScripture): readonly TextRange[] {
+  if (scripture.bible === null && !scripture.bibleError) return NO_SCRIPTURE;
+  // No reading is only known to be none once the Bible answered for everything.
+  const answered = scripture.sourceSettled && scripture.sourceUnchecked === 0;
+  return scriptureRanges(source, {
+    passages: scripture.sourcePassages,
+    reading: scripture.sourceReading ?? (answered ? null : undefined),
+  });
+}
+
+function useSourceScripture(source: string): readonly TextRange[] {
+  const { bible, bibleError, sourcePassages, sourceReading, sourceSettled, sourceUnchecked } =
+    useScriptureHost() ?? NO_BIBLE;
+  return useMemo(
+    () => sourceScripture(source, { bible, bibleError, sourcePassages, sourceReading, sourceSettled, sourceUnchecked }),
+    [source, bible, bibleError, sourcePassages, sourceReading, sourceSettled, sourceUnchecked],
+  );
+}
 
 export function StandardProvider({
   documentId,
@@ -69,6 +110,7 @@ export function StandardProvider({
   }, [documentId, languageId, key, attempt, load]);
 
   const data = loaded?.key === key ? loaded.data : null;
+  const scripture = useSourceScripture(sourceContent);
 
   const editEntry = useCallback((entry: StandardTranslationEditorEntry) => setDialog({ entry }), []);
   const addEntry = useCallback((prefill: StandardPrefill) => setDialog({ prefill }), []);
@@ -86,6 +128,7 @@ export function StandardProvider({
             entries: data.entries,
             projects: data.projects,
             sourceContent,
+            scripture,
             view,
             registerView,
             editable: canEdit,
@@ -95,7 +138,7 @@ export function StandardProvider({
             addEntry,
           }
         : null,
-    [language, data, sourceContent, view, registerView, canEdit, requestEditor, editEntry, addEntry],
+    [language, data, sourceContent, scripture, view, registerView, canEdit, requestEditor, editEntry, addEntry],
   );
 
   const prefill = dialog && 'prefill' in dialog ? dialog.prefill : null;

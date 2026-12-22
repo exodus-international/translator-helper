@@ -95,12 +95,16 @@ const isDigit = (char: string | undefined) => char !== undefined && char >= '0' 
  * the general entries and those of the document's project; where both have
  * the same source, the project's wins. The longest match wins and matches
  * never overlap; between overlapping matches of the same length, the entry
- * listed first wins.
+ * listed first wins. Nothing matches in `skip`, as nothing does in a placeholder.
  */
-export function findOccurrences<E extends MatchableEntry>(text: string, entries: readonly E[]): Occurrence<E>[] {
+export function findOccurrences<E extends MatchableEntry>(
+  text: string,
+  entries: readonly E[],
+  skip: readonly { from: number; to: number }[] = [],
+): Occurrence<E>[] {
   const { key, map } = toMatchForm(text);
   const raw = readRaw(text);
-  const placeholders = placeholderCounts(text);
+  const closed = closedCounts(text, skip);
   // Longest first, so a match only has to check its own ends against the
   // matches taken before it: one at least as long that overlapped it would
   // cover one of them.
@@ -113,7 +117,7 @@ export function findOccurrences<E extends MatchableEntry>(text: string, entries:
       if (taken[at] || taken[end - 1] || !onWordBoundaries(key, at, end)) continue;
       const from = map[at];
       const to = map[end - 1] + 1;
-      if (placeholders[to] > placeholders[from]) continue;
+      if (closed[to] > closed[from]) continue;
       taken.fill(1, at, end);
       const kind = entry.fixedForm || standsAlone(raw, from, to) ? 'verbatim' : 'term';
       occurrences.push({ entry, from, to, kind, lines: wholeLines(raw, from, to) });
@@ -143,12 +147,14 @@ function onWordBoundaries(key: string, from: number, to: number): boolean {
 }
 
 /**
- * How many characters of `{{name:n}}` placeholders lie before each raw index.
+ * How many characters closed to matching lie before each raw index: the
+ * `{{name:n}}` placeholders and what the caller skips.
  * Scripture is swapped for `{{bible:n}}` before this runs and takes precedence,
  * so a match that overlaps one is no match.
  */
-function placeholderCounts(text: string): Int32Array {
+function closedCounts(text: string, skip: readonly { from: number; to: number }[]): Int32Array {
   const marked = new Uint8Array(text.length);
+  for (const { from, to } of skip) marked.fill(1, from, to);
   for (let open = text.indexOf('{{'); open !== -1; ) {
     const end = placeholderEnd(text, open);
     if (end !== -1) marked.fill(1, open, end);

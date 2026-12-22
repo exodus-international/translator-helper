@@ -70,6 +70,7 @@ interface Checked {
   text: string;
   entries: StandardHost['entries'];
   source: string;
+  scripture: StandardHost['scripture'];
   items: StandardItem[];
 }
 
@@ -119,10 +120,19 @@ class Scanner {
   private check(host: StandardHost): Checked {
     const { doc } = this.view.state;
     const last = this.checked;
-    if (last && last.doc === doc && last.entries === host.entries && last.source === host.sourceContent) return last;
+    const { entries, sourceContent: source, scripture } = host;
+    if (
+      last &&
+      last.doc === doc &&
+      last.entries === entries &&
+      last.source === source &&
+      last.scripture === scripture
+    ) {
+      return last;
+    }
     const text = doc.toString();
-    const items = buildStandardCheck({ source: host.sourceContent, translation: text, entries: host.entries });
-    this.checked = { doc, text, entries: host.entries, source: host.sourceContent, items };
+    const items = buildStandardCheck({ source, translation: text, entries, scripture });
+    this.checked = { doc, text, entries, source, scripture, items };
     return this.checked;
   }
 

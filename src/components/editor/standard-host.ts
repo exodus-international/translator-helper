@@ -2,6 +2,7 @@
 
 import type { EditorView } from '@codemirror/view';
 import { createContext, useContext } from 'react';
+import type { TextRange } from '@/domain/scripture/passages';
 import type { StandardTranslationEditorEntry } from '@/domain/standard-translation/standard-translation.repository';
 import type { StandardPrefill } from './standard-selection-prefill';
 
@@ -33,6 +34,8 @@ export interface StandardHost {
   /** The document's project, for the dialog's scope; empty without one. */
   projects: StandardTranslationProject[];
   sourceContent: string;
+  /** Where the source holds Scripture the Bible supplies: no entry is looked for there. */
+  scripture: readonly TextRange[];
   view: EditorView | null;
   registerView: (view: EditorView) => () => void;
   /** Whether the translation can be changed here: false in a review that can no longer be edited. */

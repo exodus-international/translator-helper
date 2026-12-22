@@ -17,6 +17,7 @@
  */
 
 import { diffWords, similarity, type DiffPart } from '@/domain/scripture/citations';
+import type { TextRange } from '@/domain/scripture/passages';
 import type { Edit } from '@/domain/scripture/scripture-check';
 import { frontmatterBlock } from '@/lib/frontmatter';
 import { renderInLayout } from './layout';
@@ -137,19 +138,27 @@ function onWordBoundaries(key: string, from: number, to: number): boolean {
  * Every occurrence in the source of the `entries` (the general entries and
  * the document's project's, as AI translation gets them), each checked
  * against the same lines of the translation; sorted by source position, one
- * item per occurrence. The frontmatter of either text is never looked at.
+ * item per occurrence. The frontmatter of either text is never looked at, nor
+ * is Scripture the Bible supplies: a standard translation never overrides it.
  */
 export function buildStandardCheck<E extends StandardTranslationMatch>({
   source,
   translation,
   entries,
+  scripture = [],
 }: {
   source: string;
   translation: string;
   entries: readonly E[];
+  /** Where the source holds Scripture the Bible supplies, as `scriptureRanges` finds it. */
+  scripture?: readonly TextRange[];
 }): StandardCheckItem<E>[] {
   const sourceOffset = frontmatterBlock(source).length;
-  const occurrences = findOccurrences(source.slice(sourceOffset), entries);
+  const occurrences = findOccurrences(
+    source.slice(sourceOffset),
+    entries,
+    scripture.map(({ from, to }) => ({ from: from - sourceOffset, to: to - sourceOffset })),
+  );
   if (occurrences.length === 0) return [];
 
   const sourceLines = lineStarts(source);

@@ -463,12 +463,13 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     return registerStandardView(view);
   }, [registerStandardView, ready]);
 
-  // A saved entry, or a source that changed, is checked again at once.
+  // A saved entry, a source that changed, or Scripture found in it, is checked again at once.
   const standardEntries = standard?.entries;
   const standardSource = standard?.sourceContent;
+  const standardScripture = standard?.scripture;
   useEffect(() => {
     if (standardEnabled) viewRef.current?.dispatch({ effects: rescanStandard.of(null) });
-  }, [standardEntries, standardSource, standardEnabled]);
+  }, [standardEntries, standardSource, standardScripture, standardEnabled]);
 
   // Turning a rule off changes no text, so CodeMirror has no reason to lint
   // again on its own: without this the squiggles and gutter markers keep the

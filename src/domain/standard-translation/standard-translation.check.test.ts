@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { PassageResult } from '@/domain/bible/bible.types';
+import { scriptureRanges } from '@/domain/scripture/passages';
 import { GLORY_BE_HR, SIGN_OF_THE_CROSS_HR } from './fixtures/croatian';
 import { sourceKeyOf } from './match-form';
 import { buildStandardCheck } from './standard-translation.check';
@@ -279,3 +281,33 @@ for (const [name, source, translation, entries, budget] of LARGE) {
     assert.ok(took < budget, `took ${Math.round(took)} ms`);
   });
 }
+
+// ─── Scripture ────────────────────────────────────────────
+
+test('an entry that matches a cited verse is not checked there, but still is elsewhere', () => {
+  const beatitude = 'Blessed are the poor in spirit, for theirs is the kingdom of heaven.';
+  const official = 'Blago siromasima duhom: njihovo je kraljevstvo nebesko!';
+  const standard = 'Blaženi siromašni duhom, jer je njihovo kraljevstvo nebesko.';
+  const source = `---\ntitle: Day 5\n---\n<span>Matthew 5:3</span>\n\n*${beatitude}*\n\n# Prayer\n\n${beatitude}`;
+  const translation = `---\ntitle: Dan 5\n---\n<span>Mt 5,3</span>\n\n*${official}*\n\n# Molitva\n\n${standard}`;
+  const passage: PassageResult = {
+    ref: 'Matthew 5:3',
+    status: 'ok',
+    rendered: 'Mt 5,3',
+    source: { text: beatitude },
+    notes: [],
+  };
+  const entries = [entry(beatitude, standard)];
+
+  const items = buildStandardCheck({
+    source,
+    translation,
+    entries,
+    scripture: scriptureRanges(source, { passages: new Map([['Matthew 5:3', passage]]), reading: null }),
+  });
+
+  assert.deepEqual(
+    items.map((item) => [item.source.firstLine, item.state]),
+    [[10, 'used']],
+  );
+});

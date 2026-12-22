@@ -1,6 +1,6 @@
 import { similarity } from '@/domain/scripture/citations';
 // Scripture's threshold: below it, a line is another text, not a variant of the entry.
-import { MIN_SIMILARITY } from '@/domain/scripture/scripture.service';
+import { MIN_SIMILARITY } from '@/domain/scripture/passages';
 import { frontmatterBlock } from '@/lib/frontmatter';
 import { entryLabel } from './entry-label';
 import { renderInLayout, type LayoutNotice } from './layout';
