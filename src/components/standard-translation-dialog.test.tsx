@@ -86,6 +86,18 @@ test('text typed with layout is saved as its wording, and the dialog says what i
   });
 });
 
+test('a translation that starts with an ordinal number keeps it', async () => {
+  const calls = renderDialog();
+
+  fireEvent.change(sourceBox(), { target: { value: 'Third Sunday of Lent' } });
+  fireEvent.change(translationBox(), { target: { value: '3. neděle postní' } });
+
+  assert.equal(screen.queryAllByText(/left out/).length, 0);
+  save();
+  await waitFor(() => assert.equal(calls.create.length, 1));
+  assert.equal((calls.create[0] as { targetText: string }).targetText, '3. neděle postní');
+});
+
 test('plain wording shows no notice', () => {
   renderDialog();
 

@@ -238,3 +238,36 @@ for (const [name, text] of Object.entries(cases)) {
     assert.ok(took < BUDGET_MS, `took ${Math.round(took)} ms`);
   });
 }
+
+// ─── Numbers that start a translation ─────────────────────
+
+const ORDINALS: Array<[source: string, translation: string]> = [
+  ['Third Sunday of Lent', '3. neděle postní'],
+  ['Third Sunday of Lent', '3. pôstna nedeľa'],
+  ['Third Sunday of Lent', '3. korizmena nedjelja'],
+  ['Third Sunday of Lent', '3. Fastensonntag'],
+  ['May 1', '1. května'],
+  ['December 25\nDecember 26', '25. prosince\n26. prosince'],
+  // In a list, under the list's own number.
+  ['1. Third Sunday of Lent', '3. neděle postní'],
+];
+for (const [source, translation] of ORDINALS) {
+  test(`"${translation.replace('\n', ' / ')}" for "${source.replace('\n', ' / ')}" keeps its number`, () => {
+    assert.deepEqual(stripLayout(translation, { translationOf: source }), { text: translation, removed: [] });
+  });
+}
+
+const LISTS: Array<[source: string, translation: string, text: string]> = [
+  ['1. Our Father, who art in heaven', '1. Oče náš, jenž jsi na nebesích', 'Oče náš, jenž jsi na nebesích'],
+  ['1) Our Father\n2) Hail Mary', '1) Oče náš\n2) Zdrávas Maria', 'Oče náš\nZdrávas Maria'],
+  ['Pray:\n\n1. Our Father', 'Modli se:\n\n1. Oče náš', 'Modli se:\n\nOče náš'],
+  ['> 1. Third Sunday of Lent', '> 1. 3. neděle postní', '3. neděle postní'],
+  ['- Third Sunday of Lent', '- 3. neděle postní', '3. neděle postní'],
+];
+for (const [source, translation, text] of LISTS) {
+  test(`"${translation.replaceAll('\n', ' / ')}" is a list item, as its source is`, () => {
+    const stripped = stripLayout(translation, { translationOf: source });
+    assert.equal(stripped.text, text);
+    assert.ok(stripped.removed.includes('list'));
+  });
+}

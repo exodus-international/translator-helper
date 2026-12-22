@@ -98,7 +98,7 @@ function EntryForm({
   const [error, setError] = useState<string | null>(null);
 
   const source = stripLayout(sourceText);
-  const target = stripLayout(targetText);
+  const target = stripLayout(targetText, { translationOf: sourceText });
   const removed = [...new Set<LayoutPart>([...source.removed, ...target.removed])];
   const layoutNotice = describeRemovedLayout(removed);
   const complete = source.text.trim() !== '' && target.text.trim() !== '';
