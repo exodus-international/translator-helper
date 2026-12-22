@@ -64,7 +64,18 @@ interface Fill {
    * entry's text has nowhere to keep them, so they go after it, with a warning.
    */
   comments: string[];
+  /**
+   * The line breaks inside a span that replaced part of a line, each with the
+   * next line's indentation and blockquote markers. The entry's text goes on
+   * the same lines: one more or one less would put the rest of the translation
+   * out of step with the source, line for line.
+   */
+  breaks: string[];
 }
+
+/** The entry's text with the source's line breaks in place of its own; a space where the source has none. */
+const onSourceLines = (text: string, breaks: string[]) =>
+  text.split(/\s*\n\s*/).reduce((joined, line, i) => joined + (breaks[i - 1] ?? ' ') + line);
 
 /** The HTML comments in `text[from, to)`, in order. */
 function commentsIn(text: string, from: number, to: number): string[] {
@@ -113,6 +124,7 @@ export function prepareStandardTranslations(
       entry,
       lines: lines && body.slice(lines.from, lines.to),
       comments: lines ? [] : commentsIn(body, occurrence.from, occurrence.to),
+      breaks: lines ? [] : (body.slice(occurrence.from, occurrence.to).match(/\r?\n[ \t>]*/g) ?? []),
     });
     if (!lines) hints.push({ placeholder: key, text: entry.targetText });
     content += body.slice(at, span.from) + key;
@@ -156,7 +168,8 @@ export function prepareStandardTranslations(
         }
         filledKeys.add(match[0]);
         if (fill.lines === null) {
-          const text = opensSentence(tail) ? capitalised(fill.entry.targetText) : fill.entry.targetText;
+          const official = onSourceLines(fill.entry.targetText, fill.breaks);
+          const text = opensSentence(tail) ? capitalised(official) : official;
           write(text + fill.comments.map((comment) => ` ${comment}`).join(''));
           continue;
         }
