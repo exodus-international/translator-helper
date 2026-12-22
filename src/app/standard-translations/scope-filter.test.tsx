@@ -1,33 +1,37 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SourceProjectStatus } from '@/generated/prisma/enums';
+import type { ScopeSelection } from '@/domain/standard-translation/standard-translation.types';
 import { defaultSelection } from '@/domain/standard-translation/standard-translation.types';
 import { ScopeFilter } from './scope-filter';
 
-/**
- * The Scope filter as a page opens it: general entries and active projects
- * ticked, completed projects in their own group, marked and left out.
- */
+/** The Scope filter as a page opens it: everything ticked, and unticking a project leaves the rest. */
 
 afterEach(cleanup);
 
 const projects = [
-  { id: 'project-exodus', name: 'Exodus 90', status: SourceProjectStatus.ACTIVE, count: 9 },
-  { id: 'project-lent', name: 'Lent 2026', status: SourceProjectStatus.COMPLETE, count: 4 },
+  { id: 'project-exodus', name: 'Exodus 90', count: 9 },
+  { id: 'project-lent', name: 'Lent 2026', count: 4 },
 ];
 
-test('by default general entries and active projects are ticked, completed ones are not', async () => {
-  render(<ScopeFilter selection={defaultSelection(projects)} scopes={{ general: 21, projects }} onChange={() => {}} />);
+test('everything is ticked by default, and unticking a project leaves the rest', async () => {
+  const changes: ScopeSelection[] = [];
+  render(
+    <ScopeFilter
+      selection={defaultSelection(projects)}
+      scopes={{ general: 21, projects }}
+      onChange={(selection) => changes.push(selection)}
+    />,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Scope: All projects + active' }));
 
-  await userEvent.setup().click(screen.getByRole('button', { name: 'Scope: All projects + active' }));
+  const item = (name: RegExp) => screen.getByRole('menuitemcheckbox', { name });
+  for (const name of [/All projects/, /Exodus 90/, /Lent 2026/]) {
+    assert.equal(item(name).getAttribute('aria-checked'), 'true');
+  }
 
-  const ticked = (name: RegExp) => screen.getByRole('menuitemcheckbox', { name }).getAttribute('aria-checked');
-  assert.equal(ticked(/All projects/), 'true');
-  assert.equal(ticked(/Exodus 90/), 'true');
-  assert.equal(ticked(/Lent 2026/), 'false');
-
-  const completedGroup = screen.getByRole('group', { name: 'Completed projects' });
-  assert.ok(within(completedGroup).getByText('Complete'));
+  await user.click(item(/Lent 2026/));
+  assert.deepEqual(changes, [{ includeGeneral: true, projectIds: ['project-exodus'] }]);
 });

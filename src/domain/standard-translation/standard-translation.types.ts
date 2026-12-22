@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { SourceProjectStatus } from '@/generated/prisma/enums';
 
 const NAME_MAX_LENGTH = 200;
 const TEXT_MAX_LENGTH = 20000;
@@ -72,16 +71,12 @@ export interface ScopeSelection {
 const GENERAL_SCOPE = 'general';
 
 /**
- * What the list shows when nothing is asked for: general entries and active
- * projects. Completed projects' entries are hidden until asked for. One rule
- * for the repository, which reads with it, and the page, which leaves it out
- * of the URL.
+ * What the list shows when nothing is asked for: everything it can, general
+ * entries and every project it lists. One rule for the repository, which
+ * reads with it, and the page, which leaves it out of the URL.
  */
-export function defaultSelection(projects: { id: string; status: SourceProjectStatus }[]): ScopeSelection {
-  return {
-    includeGeneral: true,
-    projectIds: projects.filter((project) => project.status === SourceProjectStatus.ACTIVE).map((project) => project.id),
-  };
+export function defaultSelection(projects: { id: string }[]): ScopeSelection {
+  return { includeGeneral: true, projectIds: projects.map((project) => project.id) };
 }
 
 /**
