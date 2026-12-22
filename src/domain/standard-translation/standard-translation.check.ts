@@ -9,7 +9,9 @@
  * A translation is written line for line against its source (see the header of
  * src/components/editor/align-lines.ts), so each occurrence in the source is
  * looked for on the same lines of the translation, not anywhere in it: the
- * Glory Be on lines 7–8 is checked against lines 7–8.
+ * Glory Be on lines 7–8 is checked against lines 7–8. A standard text may take
+ * more or fewer lines than the source's: it is then read to where it ends, and
+ * what comes below is looked for that many lines further down or up.
  *
  * Linear in the texts but for one native substring search per entry and
  * window, as matching itself does: the editor runs it on every change of
@@ -102,6 +104,36 @@ function lineStarts(text: string): number[] {
   return starts;
 }
 
+/** What the check asks of a text's lines, by 1-based line number. */
+interface LineMap {
+  starts: number[];
+  /** The last line of the paragraph the line is in; the line itself when it is blank. */
+  paragraphEnd: Int32Array;
+  /** The first line with wording at or after the line; 0 when there is none. */
+  nextWording: Int32Array;
+}
+
+/** Nothing on it but blockquote markers. */
+const BLANK_LINE = /^[\s>]*$/;
+
+function readLineMap(text: string, starts: number[]): LineMap {
+  const count = starts.length;
+  const paragraphEnd = new Int32Array(count + 2);
+  const nextWording = new Int32Array(count + 2);
+  for (let line = count; line >= 1; line--) {
+    const blank = BLANK_LINE.test(text.slice(starts[line - 1], line < count ? starts[line] - 1 : text.length));
+    paragraphEnd[line] = !blank && nextWording[line + 1] === line + 1 ? paragraphEnd[line + 1] : line;
+    nextWording[line] = blank ? nextWording[line + 1] : line;
+  }
+  return { starts, paragraphEnd, nextWording };
+}
+
+/** How many lines `target` takes when written over the source's `lines`, as AI translation writes it. */
+function writtenLines(lines: string, target: string): number {
+  if (!lines.includes('\n') && !target.includes('\n')) return 1;
+  return renderInLayout(lines, target).text.split('\n').length;
+}
+
 /** The 1-based line holding `offset`. */
 function lineOf(starts: number[], offset: number): number {
   let low = 0;
@@ -154,8 +186,9 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
   scripture?: readonly TextRange[];
 }): StandardCheckItem<E>[] {
   const sourceOffset = frontmatterBlock(source).length;
+  const sourceBody = source.slice(sourceOffset);
   const occurrences = findOccurrences(
-    source.slice(sourceOffset),
+    sourceBody,
     entries,
     scripture.map(({ from, to }) => ({ from: from - sourceOffset, to: to - sourceOffset })),
   );
@@ -163,6 +196,8 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
 
   const sourceLines = lineStarts(source);
   const translationLines = lineStarts(translation);
+  const inSource = readLineMap(source, sourceLines);
+  const inTranslation = readLineMap(translation, translationLines);
   const translationFrontmatter = frontmatterBlock(translation).length;
   // The first line after the closing `---`.
   const firstBodyLine = translationFrontmatter ? lineOf(translationLines, translationFrontmatter - 1) + 1 : 1;
@@ -198,6 +233,32 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
     return state;
   };
 
+  /** How many lines further down the translation is than the source, below the texts checked so far. */
+  let shift = 0;
+
+  /**
+   * The lines the text may end on, starting on `first`: as many as the
+   * source's, as many as the entry takes when written there, or as many as
+   * leave its paragraph the lines the source's has after it (an entry
+   * rewritten since, whose old text had another count).
+   */
+  const lastLinesOf = (first: number, sourceFirst: number, sourceLast: number, written: number): number[] => {
+    const ends = [sourceLast + shift, first + written - 1];
+    if (inSource.paragraphEnd[sourceFirst] >= sourceLast) {
+      ends.push(inTranslation.paragraphEnd[first] - (inSource.paragraphEnd[sourceLast] - sourceLast));
+    }
+    return [...new Set(ends.map((end) => Math.min(end, translationLines.length)))].filter((end) => end >= first);
+  };
+
+  /** The text at `sourceLast` in the source ends on `last` in the translation: what is below follows from there. */
+  const settle = (sourceLast: number, last: number) => {
+    const moved = last - sourceLast;
+    const below = inSource.nextWording[sourceLast + 1];
+    const wordingAt = (line: number) => line >= 1 && inTranslation.nextWording[line] === line;
+    // Blank lines may make up for the difference, and then nothing below has moved.
+    if (!below || wordingAt(below + moved) || !wordingAt(below + shift)) shift = moved;
+  };
+
   return occurrences.map(({ entry, kind, from, to, lines }) => {
     const firstLine = lineOf(sourceLines, sourceOffset + from);
     const lastLine = lineOf(sourceLines, sourceOffset + to - 1);
@@ -212,19 +273,51 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
       edit: null,
     };
     // A translation shorter than the source has fewer of the lines: what is left of them is checked.
-    const first = Math.max(firstLine, firstBodyLine);
-    const last = Math.min(lastLine, translationLines.length);
+    const first = Math.max(firstLine + shift, firstBodyLine);
+    const last = Math.min(lastLine + shift, translationLines.length);
     if (first > last) return item;
 
     const window = windowOf(first, last);
     const state = stateOf(entry);
-    const found = kind === 'term' ? findTerm(window, entry, state) : findVerbatim(window, state);
+    if (kind === 'term' || !lines) {
+      const found = kind === 'term' ? findTerm(window, entry, state) : findVerbatim(window, state);
+      if (found) {
+        state.claimedTo = found.to;
+        return { ...item, state: 'used', range: found };
+      }
+      return kind === 'term' ? item : (changed(item, [window], state, false)?.item ?? item);
+    }
+
+    const written = writtenLines(sourceBody.slice(lines.from, lines.to), entry.targetText);
+    const ends = lastLinesOf(first, firstLine, lastLine, written);
+    let found = findVerbatim(window, state);
+    const furthest = Math.max(...ends);
+    if (!found && furthest > last) {
+      // It still has to start on the source's lines; further down it is another occurrence.
+      const longer = findVerbatim(windowOf(first, furthest), state);
+      if (longer && longer.from < window.to) found = longer;
+    }
     if (found) {
       state.claimedTo = found.to;
+      settle(lastLine, lineOf(translationLines, found.to - 1));
       return { ...item, state: 'used', range: found };
     }
-    if (kind === 'term') return item;
-    return changed(item, window, state, lines !== null) ?? item;
+    const windows = ends.map((end) => {
+      // The blank line that sets the text off from what follows isn't part of it.
+      let trimmed = end;
+      while (
+        trimmed > first &&
+        inTranslation.nextWording[trimmed] !== trimmed &&
+        (trimmed === translationLines.length || inTranslation.nextWording[trimmed + 1] === trimmed + 1)
+      ) {
+        trimmed--;
+      }
+      return windowOf(first, trimmed);
+    });
+    const variant = changed(item, windows, state, true);
+    if (!variant) return item;
+    settle(lastLine, lineOf(translationLines, variant.window.to));
+    return variant.item;
   });
 }
 
@@ -259,26 +352,41 @@ function findTerm<E extends StandardTranslationMatch>(window: Window, entry: E, 
   return spans[at] ?? null;
 }
 
-/**
- * The item as Changed when the window's wording is similar enough to the
- * entry's, else null. A Dice coefficient can't reach the threshold when the
- * word counts are too far apart, so a long line is ruled out by its count
- * before its words are compared.
- */
-function changed<E extends StandardTranslationMatch>(
-  item: StandardCheckItem<E>,
-  window: Window,
-  state: EntryState,
-  wholeLines: boolean,
-): StandardCheckItem<E> | null {
+/** How like the entry's wording the window's is; 0 when it can't reach MIN_SAME_TEXT. */
+function likeness(window: Window, target: string, targetWords: number): number {
   window.plain ??= (() => {
     const { text } = stripLayout(window.text);
     return { text, words: wordCount(text) };
   })();
   const { text, words } = window.plain;
-  const bound = (2 * Math.min(words, state.words)) / (words + state.words || 1);
-  if (bound < MIN_SAME_TEXT || similarity(text, item.entry.targetText) < MIN_SAME_TEXT) return null;
+  // A Dice coefficient can't reach the threshold when the word counts are too
+  // far apart, so a long line is ruled out by its count before its words are compared.
+  const bound = (2 * Math.min(words, targetWords)) / (words + targetWords || 1);
+  return bound < MIN_SAME_TEXT ? 0 : similarity(text, target);
+}
 
+/**
+ * The item as Changed in the window whose wording is most like the entry's,
+ * the first of equals; null when none is similar enough.
+ */
+function changed<E extends StandardTranslationMatch>(
+  item: StandardCheckItem<E>,
+  windows: Window[],
+  state: EntryState,
+  wholeLines: boolean,
+): { item: StandardCheckItem<E>; window: Window } | null {
+  let window = windows[0];
+  let best = 0;
+  for (const candidate of windows) {
+    const score = likeness(candidate, item.entry.targetText, state.words);
+    if (score > best) {
+      window = candidate;
+      best = score;
+    }
+  }
+  if (best < MIN_SAME_TEXT) return null;
+
+  const { text } = window.plain!;
   window.form ??= toMatchForm(window.text);
   const { key, map } = window.form;
   const edit: Edit | null = wholeLines
@@ -290,12 +398,15 @@ function changed<E extends StandardTranslationMatch>(
       }
     : null;
   return {
-    ...item,
-    state: 'changed',
-    range: { from: window.from + map[0], to: window.from + map[key.length - 1] + 1 },
-    diff: diffWords(text, item.entry.targetText),
-    changedWords: changedWords(text, item.entry.targetText),
-    edit,
+    item: {
+      ...item,
+      state: 'changed',
+      range: { from: window.from + map[0], to: window.from + map[key.length - 1] + 1 },
+      diff: diffWords(text, item.entry.targetText),
+      changedWords: changedWords(text, item.entry.targetText),
+      edit,
+    },
+    window,
   };
 }
 

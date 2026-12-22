@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { PassageResult } from '@/domain/bible/bible.types';
+import { applyToText } from '@/domain/scripture/scripture-check';
 import { scriptureRanges } from '@/domain/scripture/passages';
 import { GLORY_BE_HR, SIGN_OF_THE_CROSS_HR } from './fixtures/croatian';
 import { sourceKeyOf } from './match-form';
 import { buildStandardCheck } from './standard-translation.check';
+import { prepareStandardTranslations } from './standard-translation.service';
 import type { StandardTranslationMatch } from './standard-translation.repository';
 
 let ids = 0;
@@ -180,6 +182,97 @@ test('a translation shorter than the source is checked on what is left of the li
 
   assert.equal(joined.state, 'used');
   assert.equal(amen.state, 'missing');
+});
+
+// ─── Other line counts ────────────────────────────────────
+
+const HEADING = entry('Evening prayer', 'Večernja molitva');
+const TWO_EN = 'Glory be to the Father, and to the Son,\nand to the Holy Spirit. Amen.';
+const ONE_EN = TWO_EN.replace('\n', ' ');
+const THREE_EN = 'Glory be to the Father,\nand to the Son,\nand to the Holy Spirit. Amen.';
+const TWO_HR = 'Slava Ocu i Sinu\ni Duhu Svetomu. Amen.';
+const THREE_HR = 'Slava Ocu\ni Sinu\ni Duhu Svetomu. Amen.';
+const doc = (prayer: string, heading: string, after = '\n') => `Intro.\n\n${prayer}\n${after}## ${heading}`;
+
+function apply(source: string, translation: string, entries: StandardTranslationMatch[]): string {
+  const edits = check(source, translation, entries).flatMap((item) => item.edit ?? []);
+  return applyToText(translation, edits).text;
+}
+const states = (source: string, translation: string, entries: StandardTranslationMatch[]) =>
+  check(source, translation, entries).map((item) => item.state);
+
+// The prayer's lines in the source, the entry's two sides, and how the counts compare.
+const COUNTS: Array<[name: string, source: string, entrySource: string, target: string]> = [
+  ['2 lines, the entry 3', TWO_EN, TWO_EN, THREE_HR],
+  ['1 line, the entry 3', ONE_EN, ONE_EN, THREE_HR],
+  ['1 line, both sides of the entry 2', ONE_EN, TWO_EN, TWO_HR],
+  ['3 lines, the entry 2', THREE_EN, THREE_EN, TWO_HR],
+  ['1 line, the entry two stanzas', ONE_EN, ONE_EN, 'Slava Ocu i Sinu\n\ni Duhu Svetomu. Amen.'],
+];
+
+for (const [name, prayer, entrySource, target] of COUNTS) {
+  // With a blank line after the prayer, and with the next line right below it.
+  for (const after of ['\n', '']) {
+    const source = doc(prayer, 'Evening prayer', after);
+    const right = doc(target, 'Večernja molitva', after);
+    const entries = [entry(entrySource, target), HEADING];
+    const where = `the source on ${name}${after ? '' : ', text right below'}`;
+
+    test(`${where}: the standard text is used, and so is the entry below it`, () => {
+      assert.deepEqual(states(source, right, entries), ['used', 'used']);
+      assert.equal(apply(source, right, entries), right);
+    });
+
+    test(`${where}: a changed text is replaced whole, once, however often it is applied`, () => {
+      const wrong = right.replace('Svetomu', 'Presvetomu');
+
+      assert.deepEqual(states(source, wrong, entries), ['changed', 'used']);
+      const applied = apply(source, wrong, entries);
+      assert.equal(applied, right);
+      assert.equal(apply(source, applied, entries), right);
+      assert.deepEqual(states(source, applied, entries), ['used', 'used']);
+    });
+  }
+}
+
+test('an entry rewritten on fewer lines replaces all the lines of its old text', () => {
+  const source = doc(TWO_EN, 'Evening prayer');
+  const entries = [entry(TWO_EN, 'Slava Ocu i Sinu\ni Duhu Presvetomu. Amen.'), HEADING];
+
+  assert.equal(
+    apply(source, doc(THREE_HR, 'Večernja molitva'), entries),
+    doc('Slava Ocu i Sinu\ni Duhu Presvetomu. Amen.', 'Večernja molitva'),
+  );
+});
+
+test('blank lines that make up for a shorter text leave what is below in its place', () => {
+  const source = doc(TWO_EN, 'Evening prayer');
+  const translation = doc(`${TWO_HR.replace('\n', ' ')}\n`, 'Večernja molitva');
+
+  assert.deepEqual(states(source, translation, [entry(TWO_EN, TWO_HR), HEADING]), ['used', 'used']);
+});
+
+test('the same text further down is another occurrence, not a longer first one', () => {
+  const source = `${ONE_EN}\n\n${ONE_EN}`;
+
+  assert.deepEqual(states(source, `Drugo.\n\n${THREE_HR}`, [entry(ONE_EN, THREE_HR)]), ['missing', 'used']);
+});
+
+test('every entry of a draft AI translation has just filled in is used', () => {
+  const source = [
+    `> *${ONE_EN}*`,
+    `*${SIGN_OF_THE_CROSS_EN}*`,
+    `${THREE_EN} <!-- pause-duration="10s" -->`,
+    '## Evening prayer',
+    TWO_EN,
+    '- Amen.',
+  ].join('\n\n');
+  for (const target of [ONE_EN.toUpperCase(), TWO_HR, THREE_HR, 'Slava Ocu\n\ni Sinu\ni Duhu Svetomu. Amen.']) {
+    const entries = [entry(ONE_EN, target), entry(SIGN_OF_THE_CROSS_EN, SIGN_OF_THE_CROSS_HR), HEADING, entry('Amen.', 'Amen.')];
+    const { content, restore } = prepareStandardTranslations(source, entries, { original: source });
+
+    assert.deepEqual(new Set(states(source, restore(content).content, entries)), new Set(['used']), target);
+  }
 });
 
 // ─── Occurrences ──────────────────────────────────────────
