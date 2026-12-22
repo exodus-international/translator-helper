@@ -46,7 +46,11 @@ export default async function StandardTranslationsPage({
 
   const params = await searchParams;
   const lang = Array.isArray(params.lang) ? params.lang[0] : params.lang;
-  const selected = resolveSelectedLanguage(languages, lang);
+  const selected = resolveSelectedLanguage(
+    languages,
+    lang,
+    memberships.map((membership) => membership.languageId),
+  );
   // No sorting: the list has one order. The page size is fixed, so only `page` and `q` are read.
   const { page, q } = parseListParams(params, { allowedSorts: [], defaultSort: '' });
 

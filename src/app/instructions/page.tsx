@@ -34,7 +34,11 @@ export default async function InstructionsPage({
   });
 
   const { lang } = await searchParams;
-  const selected = resolveSelectedLanguage(languages, lang);
+  const selected = resolveSelectedLanguage(
+    languages,
+    lang,
+    memberships.map((membership) => membership.languageId),
+  );
 
   return (
     <InstructionsClient
