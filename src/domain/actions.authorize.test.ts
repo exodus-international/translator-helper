@@ -109,7 +109,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
   'language/language.actions.ts': {
     createLanguageAction: ['can:manage-languages'],
     updateLanguageSettingsAction: ['can:manage-languages'],
-    updateLanguageInstructionsAction: ['language:manager'],
+    updateLanguageInstructionsAction: ['language:editor'],
     updateLanguagePreviewTextAction: ['can:manage-languages'],
     previewLanguageAudioAction: ['can:manage-languages'],
     deleteLanguageAction: ['can:manage-languages'],

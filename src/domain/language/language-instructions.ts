@@ -1,9 +1,10 @@
-import { ProjectRole } from '@/generated/prisma/enums';
+import { EDITOR_OR_ABOVE } from '@/constants/project-role';
+import type { ProjectRole } from '@/generated/prisma/enums';
 
 /**
  * Which languages a person may read instructions for, and which of those they
  * may write. Admins get every target language; everyone else gets the ones they
- * are on, and may edit only where they are the Project Manager.
+ * are on, and may edit only where they are an Editor or the Language Manager.
  *
  * Pure, so the rule is tested without a session or a database -- it decides
  * what a page renders and what a save is allowed to touch.
@@ -33,14 +34,17 @@ export function resolveInstructionsAccess<T extends InstructionsLanguage>(params
     return { languages: targetLanguages, editableIds: targetLanguages.map((language) => language.id) };
   }
 
-  const roleByLanguage = new Map(memberships.map((membership) => [membership.languageId, membership.role]));
-  const languages = targetLanguages.filter((language) => roleByLanguage.has(language.id));
+  const memberIds = new Set(memberships.map((membership) => membership.languageId));
+  const writableIds = new Set(
+    memberships
+      .filter((membership) => EDITOR_OR_ABOVE.includes(membership.role))
+      .map((membership) => membership.languageId),
+  );
+  const languages = targetLanguages.filter((language) => memberIds.has(language.id));
 
   return {
     languages,
-    editableIds: languages
-      .filter((language) => roleByLanguage.get(language.id) === ProjectRole.PROJECT_MANAGER)
-      .map((language) => language.id),
+    editableIds: languages.filter((language) => writableIds.has(language.id)).map((language) => language.id),
   };
 }
 

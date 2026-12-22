@@ -26,7 +26,7 @@ describe('resolveInstructionsAccess', () => {
     assert.deepEqual(access.languages, [CS]);
   });
 
-  it('lets a project manager write, and a translator only read', () => {
+  it('lets a language manager write, and a translator only read', () => {
     const access = resolveInstructionsAccess({
       isAdmin: false,
       targetLanguages: TARGETS,
@@ -40,19 +40,31 @@ describe('resolveInstructionsAccess', () => {
     assert.deepEqual(access.editableIds, [HR.id]);
   });
 
-  it('gives a reviewer and an editor read access but not write', () => {
-    // Writing rewrites every AI translation into the language, so it stays with
-    // the one role that answers for the language as a whole.
-    for (const role of [ProjectRole.REVIEWER, ProjectRole.EDITOR]) {
-      const access = resolveInstructionsAccess({
-        isAdmin: false,
-        targetLanguages: TARGETS,
-        memberships: [{ languageId: HR.id, role }],
-      });
+  it('lets an editor write only the language they edit', () => {
+    const access = resolveInstructionsAccess({
+      isAdmin: false,
+      targetLanguages: TARGETS,
+      memberships: [
+        { languageId: HR.id, role: ProjectRole.EDITOR },
+        { languageId: CS.id, role: ProjectRole.TRANSLATOR },
+      ],
+    });
 
-      assert.deepEqual(access.languages, [HR]);
-      assert.deepEqual(access.editableIds, []);
-    }
+    assert.deepEqual(access.languages, [HR, CS]);
+    assert.deepEqual(access.editableIds, [HR.id]);
+  });
+
+  it('gives a reviewer read access but not write', () => {
+    // Writing changes every AI translation into the language, so it stays with
+    // the roles that answer for how the language reads.
+    const access = resolveInstructionsAccess({
+      isAdmin: false,
+      targetLanguages: TARGETS,
+      memberships: [{ languageId: HR.id, role: ProjectRole.REVIEWER }],
+    });
+
+    assert.deepEqual(access.languages, [HR]);
+    assert.deepEqual(access.editableIds, []);
   });
 
   it('gives someone with no languages nothing', () => {
