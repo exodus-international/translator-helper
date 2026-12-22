@@ -15,5 +15,4 @@ Feature: Standard translations
   @reviewer @business-critical
   Scenario: A team member doesn't see another language's standard translations
     When I open the standard translations
-    Then there should be a "Slovak" tab
-    And there should be no "Czech" tab
+    Then I should be able to choose "Slovak" but not "Czech"

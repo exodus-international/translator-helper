@@ -23,8 +23,8 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   deleteStandardTranslationAction,
@@ -149,25 +149,34 @@ export default function StandardTranslationsClient({
         title={TITLE}
         description={DESCRIPTION}
         actions={
-          <Button onClick={() => editing.show(null)}>
-            <Plus data-icon="inline-start" />
-            Add
-          </Button>
+          <>
+            {languages.length > 1 ? (
+              <Select
+                value={language.code}
+                onValueChange={(code) => code && router.push(`${pathname}?lang=${encodeURIComponent(code)}`)}
+                items={Object.fromEntries(languages.map((candidate) => [candidate.code, candidate.name]))}
+              >
+                <SelectTrigger aria-label="Language" className="w-44">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {languages.map((candidate) => (
+                    <SelectItem key={candidate.code} value={candidate.code}>
+                      {candidate.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Badge variant="secondary">{language.name}</Badge>
+            )}
+            <Button onClick={() => editing.show(null)}>
+              <Plus data-icon="inline-start" />
+              Add
+            </Button>
+          </>
         }
-      >
-        <Tabs
-          value={language.code}
-          onValueChange={(code) => router.push(`${pathname}?lang=${encodeURIComponent(code)}`)}
-        >
-          <TabsList aria-label="Language" className="max-w-full overflow-x-auto">
-            {languages.map((candidate) => (
-              <TabsTrigger key={candidate.code} value={candidate.code}>
-                {candidate.name}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </PageHeader>
+      />
 
       <div className="flex flex-col gap-4 px-4 py-4">
         <div className="flex flex-wrap items-center gap-3">

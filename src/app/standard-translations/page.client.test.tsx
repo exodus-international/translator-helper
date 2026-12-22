@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type {
   StandardTranslationRow,
   StandardTranslationsPage,
@@ -44,12 +45,15 @@ const list: StandardTranslationsPage = {
   },
 };
 
-function renderPage({ page = list }: { page?: StandardTranslationsPage } = {}) {
+const croatian = { id: 'lang-hr', code: 'hr', name: 'Croatian' };
+const czech = { id: 'lang-cs', code: 'cs', name: 'Czech' };
+
+function renderPage({ page = list, languages = [croatian] }: { page?: StandardTranslationsPage; languages?: (typeof croatian)[] } = {}) {
   const { TestRouter, pushed } = createTestRouter('/standard-translations', 'lang=hr');
   render(
     <TestRouter>
       <StandardTranslationsClient
-        languages={[{ id: 'lang-hr', code: 'hr', name: 'Croatian' }]}
+        languages={languages}
         selectedCode="hr"
         list={page}
         q=""
@@ -71,6 +75,23 @@ test('a team member gets Add and the actions of each row', () => {
   // A general entry applies to all projects already.
   assert.ok(screen.getByRole('button', { name: 'Edit Amen' }));
   assert.equal(screen.queryByRole('button', { name: 'Move Amen to all projects' }), null);
+});
+
+test('choosing another language opens its entries', async () => {
+  const pushed = renderPage({ languages: [croatian, czech] });
+  const user = userEvent.setup();
+
+  await user.click(screen.getByRole('combobox', { name: 'Language' }));
+  await user.click(await screen.findByRole('option', { name: 'Czech' }));
+
+  assert.deepEqual(pushed, ['/standard-translations?lang=cs']);
+});
+
+test('someone with one language has nothing to choose', () => {
+  renderPage();
+
+  assert.equal(screen.queryByRole('combobox', { name: 'Language' }), null);
+  assert.ok(screen.getByText('Croatian'));
 });
 
 test('Delete asks before it deletes', async () => {

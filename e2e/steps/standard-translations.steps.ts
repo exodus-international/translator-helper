@@ -4,7 +4,8 @@ import {
   addStandardTranslation,
   changeStandardTranslation,
   entryRow,
-  languageTab,
+  languageOption,
+  languageSelect,
   openStandardTranslations,
 } from '../support/standard-translations';
 
@@ -37,10 +38,11 @@ Then(
   },
 );
 
-Then('there should be a {string} tab', async ({ page }, language: string) => {
-  await expect(languageTab(page, language)).toBeVisible();
-});
-
-Then('there should be no {string} tab', async ({ page }, language: string) => {
-  await expect(languageTab(page, language)).toHaveCount(0);
-});
+Then(
+  'I should be able to choose {string} but not {string}',
+  async ({ page }, offered: string, missing: string) => {
+    await languageSelect(page).click();
+    await expect(languageOption(page, offered)).toBeVisible();
+    await expect(languageOption(page, missing)).toHaveCount(0);
+  },
+);
