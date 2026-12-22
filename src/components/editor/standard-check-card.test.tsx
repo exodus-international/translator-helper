@@ -135,7 +135,7 @@ test('each item is listed with its state, its name and where it is', () => {
       'Usedznakom križaLine 3 · term',
       'ChangedGlory BeLine 5 · 1 word differsUse',
       'ChangedKakoLine 6 · 1 word differsUse',
-      'MissingExodus 90In the source on line 9, not found in the translation',
+      'MissingExodus 90In the source on line 9, not found on the same line of the translation',
     ],
   );
   screen.getByText('3 to check');
@@ -255,12 +255,12 @@ test('read-only, it lists but changes nothing', () => {
   renderCard({ editable: false });
 
   assert.equal(screen.queryAllByRole('button', { name: 'Use' }).length, 0);
-  assert.equal(screen.getByRole('button', { name: 'Apply all standard texts' }).hasAttribute('disabled'), true);
+  assert.equal(screen.queryByRole('button', { name: 'Apply all standard texts' }), null);
 });
 
-test('with nothing changed, there is nothing to apply', () => {
+test('with nothing changed, applying is not offered', () => {
   renderCard({ items: [ITEMS[0], ITEMS[4]] });
-  assert.equal(screen.getByRole('button', { name: 'Apply all standard texts' }).hasAttribute('disabled'), true);
+  assert.equal(screen.queryByRole('button', { name: 'Apply all standard texts' }), null);
 });
 
 test('Manage opens the language’s standard translations', () => {

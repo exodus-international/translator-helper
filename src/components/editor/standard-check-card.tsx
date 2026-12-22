@@ -225,19 +225,21 @@ export function StandardCheckCard({
             })}
           </ul>
           <div className="flex items-center gap-1.5 border-t bg-muted/50 px-3 py-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!host.editable || edits.length === 0}
-              onClick={() => {
-                // One transaction for them all, so one undo takes them all back.
-                edit(edits, (applied) => {
-                  if (applied) toast.success(`Applied ${applied} standard ${applied === 1 ? 'text' : 'texts'}`);
-                });
-              }}
-            >
-              Apply all standard texts
-            </Button>
+            {/* Only when there is something to write: a Missing text has no place in the translation to write it into. */}
+            {host.editable && edits.length > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  // One transaction for them all, so one undo takes them all back.
+                  edit(edits, (applied) => {
+                    if (applied) toast.success(`Applied ${applied} standard ${applied === 1 ? 'text' : 'texts'}`);
+                  });
+                }}
+              >
+                Apply all standard texts
+              </Button>
+            )}
             {/* A link, so it reads as one; in a tab of its own, so the
                 translation stays open, unsaved changes and all. */}
             <a
