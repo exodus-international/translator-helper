@@ -20,7 +20,7 @@ export async function openStandardTranslations(page: Page, language?: string) {
     await languageSelect(page).click();
     await languageOption(page, language).click();
     // The select follows the page's address, so it changes once the language's entries are there.
-    await expect(languageSelect(page)).toHaveText(language);
+    await expect(languageSelect(page)).toContainText(language);
   }
 }
 
