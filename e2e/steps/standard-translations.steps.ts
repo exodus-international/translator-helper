@@ -72,10 +72,6 @@ When('I delete the standard translation {string}', async ({ page }, name: string
   await deleteStandardTranslation(page, name);
 });
 
-When('I show the entries of completed projects', async ({ page }) => {
-  await page.getByRole('button', { name: 'Show them' }).click();
-});
-
 Then(
   'the standard translation {string} should apply to {string}',
   async ({ page }, name: string, scope: string) => {
@@ -88,10 +84,6 @@ Then('there should be no standard translation {string}', async ({ page }, name: 
   // missing row means anything.
   await expect(page.getByText(/^\d+ (entry|entries)$/)).toBeVisible();
   await expect(entryRow(page, name)).toHaveCount(0);
-});
-
-Then('I should be told that 1 entry of completed projects is hidden', async ({ page }) => {
-  await expect(page.getByText('1 entry from completed projects is hidden.')).toBeVisible();
 });
 
 // ─── In a document ────────────────────────────────────────
@@ -109,7 +101,7 @@ Then(
   async ({ page }, source: string, translation: string) => {
     const dialog = newEntryDialog(page);
     await expect(dialog.getByLabel('Source · English')).toHaveValue(source);
-    await expect(dialog.getByRole('textbox', { name: /^Standard translation · / })).toHaveText(translation);
+    await expect(dialog.getByRole('textbox', { name: /^Standard translation · / })).toHaveValue(translation);
   },
 );
 

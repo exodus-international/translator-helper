@@ -22,7 +22,7 @@ const rowSelect = {
   note: true,
   createdAt: true,
   updatedAt: true,
-  sourceProject: { select: { id: true, name: true, status: true } },
+  sourceProject: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
   updatedBy: { select: { id: true, name: true } },
 } satisfies Prisma.StandardTranslationSelect;
@@ -81,7 +81,8 @@ export type StandardTranslationEditorEntry = Prisma.StandardTranslationGetPayloa
 /**
  * What the translation editor needs for a document: the entries it can use
  * (the language's general ones and its project's, as AI translation reads
- * them) and the language's projects, for the dialog's scope.
+ * them) and its project, for the dialog's scope. The project is there when
+ * completed too: its entries can still be edited from its documents.
  */
 export async function listEditorEntries(languageId: string, sourceProjectId: string | null) {
   const [entries, projects] = await Promise.all([
@@ -90,7 +91,10 @@ export async function listEditorEntries(languageId: string, sourceProjectId: str
       select: editorSelect,
       orderBy: { id: 'asc' },
     }),
-    listScopeProjects(languageId),
+    prisma.sourceProject.findMany({
+      where: { id: { in: sourceProjectId ? [sourceProjectId] : [] }, translationProjects: { some: { languageId } } },
+      select: { id: true, name: true },
+    }),
   ]);
   return { entries, projects };
 }
@@ -99,7 +103,6 @@ export async function listEditorEntries(languageId: string, sourceProjectId: str
 interface ScopeProject {
   id: string;
   name: string;
-  status: SourceProjectStatus;
   count: number;
 }
 
@@ -109,8 +112,6 @@ export interface StandardTranslationsPage {
   total: number;
   /** The selection the rows were read with: the default when none was asked for. */
   selection: ScopeSelection;
-  /** Entries of completed projects that match the search but are left out of the selection. */
-  hiddenCompletedCount: number;
   /** Entries per scope that match the search, whatever the selection. */
   scopes: { general: number; projects: ScopeProject[] };
 }
@@ -140,25 +141,26 @@ function selectionWhere(selection: ScopeSelection): Prisma.StandardTranslationWh
 }
 
 /**
- * The projects an entry of the language can belong to: those translated into
- * it. A translation project only goes with its source project or language,
+ * The projects an entry of the language can be added to: the active ones
+ * translated into it. A translation project only goes with its source project or language,
  * and their entries go with it, so no entry outlives its project's.
  */
 async function listScopeProjects(languageId: string) {
   return prisma.sourceProject.findMany({
     where: {
+      status: SourceProjectStatus.ACTIVE,
       translationProjects: { some: { languageId } },
     },
-    select: { id: true, name: true, status: true },
+    select: { id: true, name: true },
     orderBy: [{ name: 'asc' }, { id: 'asc' }],
   });
 }
 
 /**
  * One page of a language's dictionary, with everything the page's Scope filter
- * needs. Without a selection it shows general entries and active projects:
- * completed projects are hidden by default, and counted, so the page can say
- * how many entries it is not showing.
+ * needs. Completed projects are left out altogether: nothing in them is
+ * translated any more. Their entries are kept, and come back with the project
+ * if it is made active again.
  *
  * Ordered by name with unnamed entries last, then by source.
  */
@@ -182,15 +184,15 @@ export async function listStandardTranslations(params: {
     projects: projects.map((project) => ({ ...project, count: countOf.get(project.id) ?? 0 })),
   };
 
-  const selection = params.selection ?? defaultSelection(projects);
+  // An old link can still name a project that has been completed since.
+  const listed = new Set(projects.map((project) => project.id));
+  const asked = params.selection ?? defaultSelection(projects);
+  const selection = { ...asked, projectIds: asked.projectIds.filter((id) => listed.has(id)) };
   const selected = new Set(selection.projectIds);
 
   const total =
     (selection.includeGeneral ? scopes.general : 0) +
     scopes.projects.filter((project) => selected.has(project.id)).reduce((sum, project) => sum + project.count, 0);
-  const hiddenCompletedCount = scopes.projects
-    .filter((project) => project.status === SourceProjectStatus.COMPLETE && !selected.has(project.id))
-    .reduce((sum, project) => sum + project.count, 0);
 
   const rows = await prisma.standardTranslation.findMany({
     where: { AND: [matching, selectionWhere(selection)] },
@@ -200,7 +202,7 @@ export async function listStandardTranslations(params: {
     take: DEFAULT_PAGE_SIZE,
   });
 
-  return { rows, total, selection, hiddenCompletedCount, scopes };
+  return { rows, total, selection, scopes };
 }
 
 async function findGeneralClash(

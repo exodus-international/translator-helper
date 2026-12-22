@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
-import { forwardRef, useImperativeHandle } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { CodeEditorHandle } from '@/components/editor/code-editor';
-import { EditorImplementationProvider, type EditorComponent } from '@/components/editor/editor-implementation';
-import { SourceProjectStatus } from '@/generated/prisma/enums';
 import type { StandardTranslationRow } from '@/domain/standard-translation/standard-translation.repository';
 import { refuse, type Refusal } from '@/lib/action-refusal';
 import { StandardTranslationDialog, type StandardTranslationInitial } from './standard-translation-dialog';
@@ -16,16 +12,8 @@ import { StandardTranslationDialog, type StandardTranslationInitial } from './st
 
 afterEach(cleanup);
 
-/** Stands in for the code editor, which needs a real browser to mount. */
-const textareaEditor: EditorComponent = forwardRef<CodeEditorHandle, Parameters<EditorComponent>[0]>(
-  function TextareaEditor({ value, onChange, ariaLabel }, ref) {
-    useImperativeHandle(ref, () => ({ editor: null, view: null, fixAll: () => ({ fixed: 0, remaining: 0 }) }));
-    return <textarea aria-label={ariaLabel} value={value} onChange={(event) => onChange?.(event.target.value)} />;
-  },
-);
-
 const croatian = { id: '6f1c2d3e-0000-4000-8000-000000000001', name: 'Croatian' };
-const exodus = { id: '6f1c2d3e-0000-4000-8000-0000000000e9', name: 'Exodus 90', status: SourceProjectStatus.ACTIVE };
+const exodus = { id: '6f1c2d3e-0000-4000-8000-0000000000e9', name: 'Exodus 90' };
 
 const divineMercy: StandardTranslationRow = {
   id: '6f1c2d3e-0000-4000-8000-0000000000a1',
@@ -57,28 +45,26 @@ function renderDialog({
 } = {}) {
   const calls: Calls = { create: [], update: [] };
   render(
-    <EditorImplementationProvider editor={textareaEditor}>
-      <StandardTranslationDialog
-        open
-        onOpenChange={() => {}}
-        language={croatian}
-        projects={[exodus]}
-        entry={entry}
-        initial={initial}
-        hint={hint}
-        create={
-          create ??
-          (async (input) => {
-            calls.create.push(input);
-            return divineMercy;
-          })
-        }
-        update={async (id, input) => {
-          calls.update.push([id, input]);
+    <StandardTranslationDialog
+      open
+      onOpenChange={() => {}}
+      language={croatian}
+      projects={[exodus]}
+      entry={entry}
+      initial={initial}
+      hint={hint}
+      create={
+        create ??
+        (async (input) => {
+          calls.create.push(input);
           return divineMercy;
-        }}
-      />
-    </EditorImplementationProvider>,
+        })
+      }
+      update={async (id, input) => {
+        calls.update.push([id, input]);
+        return divineMercy;
+      }}
+    />,
   );
   return calls;
 }

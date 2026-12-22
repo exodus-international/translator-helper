@@ -246,7 +246,7 @@ same way, such as the *Glory Be* or *Liturgy of the Hours*. An entry applies to 
 project only; a project entry wins over a general one with the same source.
 
 - **Standard translations** in the sidebar lists the dictionary, one tab per language. Every member of the language team
-  can add, edit, delete and move entries; entries of completed projects are hidden until you ask for them.
+  can add, edit, delete and move entries. Entries of completed projects are not listed.
 - To add one from a document, select the text in the **source** pane and choose **Add standard translation**. The
   translation is taken from the same lines of your translation; check it before saving. Layout (blockquote markers,
   italics around lines, pause markers) is left out: each document keeps its own.

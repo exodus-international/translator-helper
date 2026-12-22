@@ -5,11 +5,13 @@ import { translationPane } from './editor';
  * Drives the Standard translations page and its add/edit dialog.
  *
  * Languages are tabs and entries are table rows named by their text, so both
- * are reached by role. The translation field is the app's code editor, a
- * textbox named after the language, typed into from the keyboard for the
- * reason `editor.ts` gives. The document panel's card and the hover card in the
- * editor are here too: they are the same entries, met inside a document.
+ * are reached by role. A row's actions are buttons named after its entry. The
+ * document panel's card and the hover card in the editor are here too: they are
+ * the same entries, met inside a document.
  */
+
+/** The dialog's translation field, which is named after the language. */
+const TRANSLATION = /^Standard translation · /;
 
 export async function openStandardTranslations(page: Page, language?: string) {
   await page.goto('/standard-translations');
@@ -29,24 +31,10 @@ export function entryRow(page: Page, name: string): Locator {
   return page.getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) });
 }
 
-/** Replaces the whole translation in the dialog's editor. */
-async function typeTranslation(dialog: Locator, text: string) {
-  const editor = dialog.getByRole('textbox', { name: /^Standard translation · / });
-  await editor.click();
-  await expect(editor).toBeFocused();
-  await editor.page().keyboard.press('ControlOrMeta+a');
-  await editor.page().keyboard.type(text);
-}
-
 async function save(dialog: Locator) {
   await dialog.getByRole('button', { name: 'Save standard translation' }).click();
   // Closing is what says it saved: an error keeps the dialog open and says why.
   await expect(dialog).toBeHidden();
-}
-
-async function chooseAction(page: Page, name: string, action: string) {
-  await page.getByRole('button', { name: `Actions for ${name}` }).click();
-  await page.getByRole('menuitem', { name: action }).click();
 }
 
 export async function addStandardTranslation(
@@ -57,21 +45,21 @@ export async function addStandardTranslation(
   const dialog = page.getByRole('dialog', { name: 'Add standard translation' });
   await dialog.getByLabel(/^Name/).fill(entry.name);
   await dialog.getByLabel('Source · English').fill(entry.source);
-  await typeTranslation(dialog, entry.translation);
+  await dialog.getByLabel(TRANSLATION).fill(entry.translation);
   if (entry.project) await dialog.getByRole('radio', { name: `Only ${entry.project}` }).check();
   await save(dialog);
 }
 
 export async function changeStandardTranslation(page: Page, name: string, translation: string) {
-  await chooseAction(page, name, 'Edit');
+  await page.getByRole('button', { name: `Edit ${name}`, exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit standard translation' });
-  await typeTranslation(dialog, translation);
+  await dialog.getByLabel(TRANSLATION).fill(translation);
   await save(dialog);
 }
 
 /** Moves a project's entry to all projects, where a general entry with the same source is in its way. */
 export async function moveOverGeneralEntry(page: Page, name: string, generalTranslation: string) {
-  await chooseAction(page, name, 'Move to all projects');
+  await page.getByRole('button', { name: `Move ${name} to all projects`, exact: true }).click();
   const dialog = page.getByRole('alertdialog', { name: 'A general standard translation has the same source' });
   // Both are shown before one of them is given up.
   await expect(dialog.getByRole('region', { name: 'The general one' })).toContainText(generalTranslation);
@@ -80,7 +68,7 @@ export async function moveOverGeneralEntry(page: Page, name: string, generalTran
 }
 
 export async function deleteStandardTranslation(page: Page, name: string) {
-  await chooseAction(page, name, 'Delete…');
+  await page.getByRole('button', { name: `Delete ${name}`, exact: true }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Delete this standard translation?' });
   await dialog.getByRole('button', { name: 'Delete' }).click();
   await expect(dialog).toBeHidden();

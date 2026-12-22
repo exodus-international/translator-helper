@@ -3,10 +3,7 @@
 import { useId, useState } from 'react';
 import { Info } from 'lucide-react';
 
-import { RawEditorPane } from '@/components/raw-editor-panel';
-import { MarkdownPreview } from '@/components/markdown-preview';
 import { describeRemovedLayout } from '@/components/standard-translations/layout-notice';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -29,9 +26,7 @@ import {
   FieldTitle,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import { SourceProjectStatus } from '@/generated/prisma/enums';
 import { stripLayout, type LayoutPart } from '@/domain/standard-translation/match-form';
 import {
   createStandardTranslationAction,
@@ -45,7 +40,6 @@ const GENERAL = 'general';
 interface StandardTranslationProject {
   id: string;
   name: string;
-  status: SourceProjectStatus;
 }
 
 export interface StandardTranslationInitial {
@@ -182,31 +176,18 @@ function EntryForm({
               id={`${id}-source`}
               value={sourceText}
               onChange={(event) => setSourceText(event.target.value)}
-              className="min-h-40 font-mono"
+              className="min-h-40"
             />
           </Field>
 
           <Field className="min-w-0">
-            <FieldLabel>{targetLabel}</FieldLabel>
-            <Tabs defaultValue="write">
-              <TabsList variant="line">
-                <TabsTrigger value="write">Write</TabsTrigger>
-                <TabsTrigger value="preview">Preview</TabsTrigger>
-              </TabsList>
-              <TabsContent value="write">
-                <RawEditorPane
-                  value={targetText}
-                  onChange={setTargetText}
-                  language="markdown"
-                  lint={false}
-                  ariaLabel={targetLabel}
-                  className="h-40 overflow-hidden rounded-md border"
-                />
-              </TabsContent>
-              <TabsContent value="preview">
-                <MarkdownPreview content={target.text} className="prose h-40 overflow-y-auto rounded-md border p-3" />
-              </TabsContent>
-            </Tabs>
+            <FieldLabel htmlFor={`${id}-target`}>{targetLabel}</FieldLabel>
+            <Textarea
+              id={`${id}-target`}
+              value={targetText}
+              onChange={(event) => setTargetText(event.target.value)}
+              className="min-h-40"
+            />
             {hint && <FieldDescription>{hint}</FieldDescription>}
           </Field>
         </div>
@@ -238,7 +219,6 @@ function EntryForm({
                 onSelect={setScope}
                 title={`Only ${project.name}`}
                 description="Takes precedence over a general one with the same source"
-                complete={project.status === SourceProjectStatus.COMPLETE}
               />
             ))}
           </div>
@@ -294,7 +274,6 @@ function ScopeChoice({
   onSelect,
   title,
   description,
-  complete,
 }: {
   name: string;
   value: string;
@@ -302,7 +281,6 @@ function ScopeChoice({
   onSelect: (value: string) => void;
   title: string;
   description: string;
-  complete?: boolean;
 }) {
   return (
     <FieldLabel>
@@ -316,10 +294,7 @@ function ScopeChoice({
           className="accent-primary mt-0.5 size-4 shrink-0"
         />
         <FieldContent>
-          <FieldTitle>
-            {title}
-            {complete && <Badge variant="secondary">Complete</Badge>}
-          </FieldTitle>
+          <FieldTitle>{title}</FieldTitle>
           <FieldDescription>{description}</FieldDescription>
         </FieldContent>
       </Field>

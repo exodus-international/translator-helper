@@ -226,8 +226,8 @@ the status control is named `Document status: <status>`, the editor panes are te
 - **AI translation** — a stubbed model filling an empty translation
 - **Standard translations** — a translator adding and editing an entry, another language's
   team not seeing it, and a stubbed AI translation writing an entry as the team keeps it;
-  moving a project's entry over the general one it clashes with, deleting an entry, and
-  showing the entries of completed projects; in a document, adding an entry from selected
+  moving a project's entry over the general one it clashes with, and deleting an
+  entry; in a document, adding an entry from selected
   source text, applying the standard texts and keeping them after a save, the card on a
   changed text and its undo, a reviewer using a standard text, and an approved translation
   offering none of it

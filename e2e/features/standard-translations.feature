@@ -45,15 +45,6 @@ Feature: Standard translations
     When I reload the page
     Then there should be no standard translation "Hail Mary"
 
-  @reviewer
-  Scenario: A completed project's entries are hidden until asked for
-    Given I open the standard translations for Croatian
-    When I add the standard translation "Retreat opening" of "Welcome to the silence." as "Dobro došli u tišinu." only for "Summer Retreat 2025"
-    Then there should be no standard translation "Retreat opening"
-    And I should be told that 1 entry of completed projects is hidden
-    When I show the entries of completed projects
-    Then the standard translation "Retreat opening" should read "Dobro došli u tišinu."
-
   # The editor scenarios below each keep their own document, and an entry only
   # that document's source holds.
 

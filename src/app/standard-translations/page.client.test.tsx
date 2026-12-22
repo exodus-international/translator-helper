@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { SourceProjectStatus } from '@/generated/prisma/enums';
 import type {
   StandardTranslationRow,
   StandardTranslationsPage,
@@ -9,15 +8,12 @@ import type {
 import { createTestRouter } from '../../../tests/next-router';
 import StandardTranslationsClient from './page.client';
 
-/**
- * The page around the table: its actions, the empty state, and the line that
- * owns up to entries the default scope hides.
- */
+/** The page around the table: its actions and the empty states. */
 
 afterEach(cleanup);
 
-const exodus = { id: '6f1c2d3e-0000-4000-8000-0000000000e9', name: 'Exodus 90', status: SourceProjectStatus.ACTIVE };
-const lent = { id: '6f1c2d3e-0000-4000-8000-0000000000f1', name: 'Lent 2026', status: SourceProjectStatus.COMPLETE };
+const exodus = { id: '6f1c2d3e-0000-4000-8000-0000000000e9', name: 'Exodus 90' };
+const lent = { id: '6f1c2d3e-0000-4000-8000-0000000000f1', name: 'Lent 2026' };
 const someone = { id: 'user-ana', name: 'Ana Kovač' };
 
 const gloryBe: StandardTranslationRow = {
@@ -39,7 +35,6 @@ const list: StandardTranslationsPage = {
   rows: [gloryBe],
   total: 1,
   selection: { includeGeneral: true, projectIds: [exodus.id] },
-  hiddenCompletedCount: 12,
   scopes: {
     general: 0,
     projects: [
@@ -65,23 +60,25 @@ function renderPage({ page = list }: { page?: StandardTranslationsPage } = {}) {
   return pushed;
 }
 
-test('a team member gets Add and a menu on each row', () => {
-  renderPage();
+test('a team member gets Add and the actions of each row', () => {
+  renderPage({ page: { ...list, rows: [gloryBe, { ...gloryBe, id: 'entry-amen', name: 'Amen', sourceProject: null }] } });
 
   assert.ok(screen.getByRole('button', { name: 'Add' }));
-  assert.ok(screen.getByRole('button', { name: 'Actions for Glory Be' }));
+  assert.ok(screen.getByRole('button', { name: 'Edit Glory Be' }));
+  assert.ok(screen.getByRole('button', { name: 'Delete Glory Be' }));
+  assert.ok(screen.getByRole('button', { name: 'Move Glory Be to all projects' }));
+
+  // A general entry applies to all projects already.
+  assert.ok(screen.getByRole('button', { name: 'Edit Amen' }));
+  assert.equal(screen.queryByRole('button', { name: 'Move Amen to all projects' }), null);
 });
 
-test('hidden entries of completed projects are counted, and Show them adds those projects', () => {
-  const pushed = renderPage();
+test('Delete asks before it deletes', async () => {
+  renderPage();
 
-  assert.ok(screen.getByText(/12 entries from completed projects are hidden\./));
-  fireEvent.click(screen.getByRole('button', { name: 'Show them' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Glory Be' }));
 
-  assert.equal(pushed.length, 1);
-  const url = new URL(pushed[0], 'http://localhost');
-  assert.equal(url.searchParams.get('lang'), 'hr');
-  assert.equal(url.searchParams.get('scope'), `general,${exodus.id},${lent.id}`);
+  assert.ok(await screen.findByRole('alertdialog', { name: 'Delete this standard translation?' }));
 });
 
 test('an empty table says the scope hides entries when the language has some', () => {
@@ -105,7 +102,6 @@ test('an empty table invites the first entry when the language has none', () => 
       ...list,
       rows: [],
       total: 0,
-      hiddenCompletedCount: 0,
       scopes: { general: 0, projects: [{ ...exodus, count: 0 }] },
     },
   });

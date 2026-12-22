@@ -2,20 +2,17 @@
 
 import type { EditorView } from '@codemirror/view';
 import { createContext, useContext } from 'react';
-import type { SourceProjectStatus } from '@/generated/prisma/enums';
 import type { StandardTranslationEditorEntry } from '@/domain/standard-translation/standard-translation.repository';
 import type { StandardPrefill } from './standard-selection-prefill';
 
 /**
- * Kept apart from the provider, which renders the add/edit dialog: the code
- * editor reads this context, and the dialog's own editor imports the code
- * editor, so importing the provider there would be a cycle.
+ * Kept apart from the provider, which renders the add/edit dialog, so the
+ * code editor can read this context without importing the dialog.
  */
 
 interface StandardTranslationProject {
   id: string;
   name: string;
-  status: SourceProjectStatus;
 }
 
 /**
@@ -33,10 +30,8 @@ export interface StandardHost {
   /** The target language; `code` is what the Standard translations page selects it by. */
   language: { id: string; code: string; name: string };
   entries: StandardTranslationEditorEntry[];
-  /** The language's projects, for the dialog's scope. */
+  /** The document's project, for the dialog's scope; empty without one. */
   projects: StandardTranslationProject[];
-  /** The document's project, or null when it has none. */
-  sourceProjectId: string | null;
   sourceContent: string;
   view: EditorView | null;
   registerView: (view: EditorView) => () => void;

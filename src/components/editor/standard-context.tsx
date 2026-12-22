@@ -85,7 +85,6 @@ export function StandardProvider({
             language,
             entries: data.entries,
             projects: data.projects,
-            sourceProjectId: data.sourceProjectId,
             sourceContent,
             view,
             registerView,
@@ -101,13 +100,6 @@ export function StandardProvider({
 
   const prefill = dialog && 'prefill' in dialog ? dialog.prefill : null;
   const editing = dialog && 'entry' in dialog ? dialog.entry : null;
-  // From a document the choice is the design's: all projects (where an entry
-  // starts) or this document's project, plus the project an edited entry
-  // already belongs to.
-  const offered =
-    value?.projects.filter(
-      (project) => project.id === value.sourceProjectId || project.id === editing?.sourceProjectId,
-    ) ?? [];
   // Always the same tree, the entries loaded or not: wrapping the editor only
   // once they arrive would remount it, and with it whatever it held unsaved.
   return (
@@ -118,7 +110,7 @@ export function StandardProvider({
           open={dialog !== null}
           onOpenChange={(open) => !open && setDialog(null)}
           language={value.language}
-          projects={offered}
+          projects={value.projects}
           entry={editing}
           initial={prefill ? { ...prefill, sourceProjectId: null } : undefined}
           hint={prefill?.hint}

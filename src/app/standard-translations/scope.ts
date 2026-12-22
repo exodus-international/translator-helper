@@ -1,4 +1,3 @@
-import { SourceProjectStatus } from '@/generated/prisma/enums';
 import type { StandardTranslationsPage } from '@/domain/standard-translation/standard-translation.repository';
 import { defaultSelection, type ScopeSelection } from '@/domain/standard-translation/standard-translation.types';
 
@@ -20,9 +19,6 @@ const GENERAL_TOKEN = 'general';
  * dropped by it, so this one reads as "nothing selected".
  */
 const NOTHING_TOKEN = 'none';
-
-const isActive = (project: ScopeProject) => project.status === SourceProjectStatus.ACTIVE;
-const isComplete = (project: ScopeProject) => project.status === SourceProjectStatus.COMPLETE;
 
 function sameSelection(a: ScopeSelection, b: ScopeSelection): boolean {
   const ids = new Set(a.projectIds);
@@ -59,19 +55,12 @@ export function toggleProject(selection: ScopeSelection, projectId: string): Sco
   return { ...selection, projectIds };
 }
 
-/** "Show them": the selection plus every completed project. */
-export function withCompletedProjects(selection: ScopeSelection, projects: ScopeProject[]): ScopeSelection {
-  const projectIds = new Set(selection.projectIds);
-  for (const project of projects.filter(isComplete)) projectIds.add(project.id);
-  return { ...selection, projectIds: [...projectIds] };
-}
-
 /** The trigger's text after "Scope:", e.g. "All projects + active". */
 export function scopeLabel(selection: ScopeSelection, projects: ScopeProject[]): string {
   const selected = new Set(selection.projectIds);
   const chosen = projects.filter((project) => selected.has(project.id));
-  const active = projects.filter(isActive);
-  const allActive = active.length > 0 && chosen.length === active.length && chosen.every(isActive);
+  // Only active projects are listed, so all of them are all the active ones.
+  const allActive = projects.length > 0 && chosen.length === projects.length;
 
   const parts: string[] = [];
   if (selection.includeGeneral) parts.push('All projects');
