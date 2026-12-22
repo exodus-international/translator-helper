@@ -138,6 +138,32 @@ test('a comment inside a line goes to the end of the text, with a notice', () =>
   });
 });
 
+const BREAK_TAGS: [name: string, occurrence: string, target: string, text: string, notices: string[]][] = [
+  ['at line ends stays there', '> Glory be,<br>\n> and to the Son.', 'Slava,\ni Sinu.', '> Slava,<br>\n> i Sinu.', []],
+  ['on its own line stays there', 'Glory be,\n<br>\nand to the Son.', 'Slava,\ni Sinu.', 'Slava,\n<br>\ni Sinu.', []],
+  ['between phrases stays between the entry’s lines', '*Glory be, <br/> and to the Son.*', 'Slava,\ni Sinu.', '*Slava, <br/> i Sinu.*', []],
+  ['the entry has no line for is left out, with a notice', 'Glory be,<br>and to the Son.', 'Slava i Sinu.', 'Slava i Sinu.', ['breaks-lost']],
+  [
+    'at line ends ends the entry’s lines when it has fewer',
+    'Glory<br>\nbe<br>\nto the Father.',
+    'Slava\nOcu.',
+    'Slava<br>\nOcu.',
+    ['lines-differ', 'breaks-lost'],
+  ],
+  [
+    'before a pause marker does not move with it',
+    'Glory<br> <!-- p -->\nbe<br> <!-- p -->\nto the Father.',
+    'Slava\nOcu.',
+    'Slava\nOcu. <!-- p --> <!-- p -->',
+    ['lines-differ', 'pause-moved', 'breaks-lost'],
+  ],
+];
+for (const [name, occurrence, target, text, notices] of BREAK_TAGS) {
+  test(`a <br> ${name}`, () => {
+    assert.deepEqual(renderInLayout(occurrence, target), { text, notices });
+  });
+}
+
 // ─── Stanza breaks ────────────────────────────────────────
 
 test('stanza breaks come from the occurrence when its shape matches the entry’s', () => {

@@ -54,6 +54,7 @@ const LAYOUT_WARNINGS: Record<LayoutNotice, (label: string) => string> = {
   'lines-differ': (label) =>
     `"${label}" takes a different number of lines than in the source; check that the text below it is still in line.`,
   'pause-moved': (label) => `A pause marker inside "${label}" was moved to its end; check where it belongs.`,
+  'breaks-lost': (label) => `A <br> inside "${label}" was left out, as its lines differ; add it where it belongs.`,
   'formatting-differs': (label) => `The formatting inside "${label}" differs from the standard; check it.`,
 };
 
@@ -70,9 +71,11 @@ interface Fill {
    * The line breaks inside a span that replaced part of a line, each with the
    * next line's indentation and blockquote markers. The entry's text goes on
    * the same lines: one more or one less would put the rest of the translation
-   * out of step with the source, line for line.
+   * out of step with the source, line for line. A `<br>` is a break too.
    */
   breaks: string[];
+  /** Whether a `<br>` inside the span had no line of the entry to end, and was left out. */
+  breaksLost: boolean;
 }
 
 /** A word that would make the line it starts a list item, a heading or a quote. */
@@ -113,6 +116,24 @@ function firstBreak(text: string): { from: number; to: number } | null {
     if (!LINE_MARKER.test(space[1])) return { from: space.index, to: space.index + space[0].length };
   }
   return null;
+}
+
+const NEWLINE = /\r?\n[ \t>]*/g;
+/** A newline, or `<br>`s with the newlines around them: one break for the reader. */
+const LINE_BREAK = /\r?\n[ \t>]*(?:(?:<br[ \t]*\/?>[ \t]*)+(?:\r?\n[ \t>]*)?)?|(?:<br[ \t]*\/?>[ \t]*)+(?:\r?\n[ \t>]*)?/gi;
+
+/**
+ * The line breaks in a span of a line. Its `<br>`s are kept when the entry has
+ * a line for each phrase between them; otherwise only the newlines are, as
+ * where a `<br>` belongs in the translation can't be known.
+ */
+function breaksIn(span: string, target: string): Pick<Fill, 'breaks' | 'breaksLost'> {
+  // What a comment holds goes with the comment.
+  const text = commentsIn(span, 0, span.length).reduce((rest, comment) => rest.replace(comment, ''), span);
+  const breaks = text.match(LINE_BREAK) ?? [];
+  const tagged = breaks.some((lineBreak) => lineBreak.includes('<'));
+  if (!tagged || breaks.length === target.split(/\s*\n\s*/).length - 1) return { breaks, breaksLost: false };
+  return { breaks: text.match(NEWLINE) ?? [], breaksLost: true };
 }
 
 /** The HTML comments in `text[from, to)`, in order. */
@@ -162,7 +183,7 @@ export function prepareStandardTranslations(
       entry,
       lines: lines && body.slice(lines.from, lines.to),
       comments: lines ? [] : commentsIn(body, occurrence.from, occurrence.to),
-      breaks: lines ? [] : (body.slice(occurrence.from, occurrence.to).match(/\r?\n[ \t>]*/g) ?? []),
+      ...(lines ? { breaks: [], breaksLost: false } : breaksIn(body.slice(occurrence.from, occurrence.to), entry.targetText)),
     });
     if (!lines) hints.push({ placeholder: key, text: entry.targetText });
     content += body.slice(at, span.from) + key;
@@ -245,12 +266,13 @@ export function prepareStandardTranslations(
       }
       write(translation.slice(at));
 
-      for (const [key, { entry, lines, comments }] of fills) {
+      for (const [key, { entry, lines, comments, breaksLost }] of fills) {
         const label = entryLabel(entry);
         if (!filledKeys.has(key)) {
           restoreNotices.push(`The AI dropped the standard translation of "${label}"; add it where it belongs.`);
         } else if (lines === null) {
           if (comments.length > 0) restoreNotices.push(LAYOUT_WARNINGS['pause-moved'](label));
+          if (breaksLost) restoreNotices.push(LAYOUT_WARNINGS['breaks-lost'](label));
         } else {
           restoreNotices.push(...rendered.get(key)!.notices.map((notice) => LAYOUT_WARNINGS[notice](label)));
         }

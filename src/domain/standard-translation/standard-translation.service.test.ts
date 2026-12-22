@@ -519,6 +519,35 @@ for (const [name, [english, czech], source, filled, notices] of LINE_COUNTS) {
   });
 }
 
+const LOST_BREAK = 'A <br> inside "Our Father" was left out, as its lines differ; add it where it belongs.';
+const TAGGED: Array<[name: string, entryBreak: string, source: string, filled: string, notices: string[]]> = [
+  ['4 lines stay 4 lines', '\n', OUR_FATHER.join('<br>\n'), OTCE_NAS.join('<br>\n'), []],
+  ['phrases on one line stay on it', '\n', OUR_FATHER.join('<br>'), OTCE_NAS.join('<br>'), []],
+  ['one is not lost without a notice', ' ', OUR_FATHER.join('<br>'), OTCE_NAS.join(' '), [LOST_BREAK]],
+  [
+    'inside a sentence it stays',
+    '\n',
+    `Say “${OUR_FATHER.join('<br>')}” and rest.`,
+    `Say “${OTCE_NAS.join('<br>')}” and rest.`,
+    [],
+  ],
+  [
+    'inside a sentence one is not lost without a notice',
+    ' ',
+    `Say “${OUR_FATHER.join('<br>')}” and rest.`,
+    `Say “${OTCE_NAS.join(' ')}” and rest.`,
+    [LOST_BREAK],
+  ],
+];
+for (const [name, lineBreak, source, filled, notices] of TAGGED) {
+  test(`a standard text with <br>: ${name}`, () => {
+    const prayer = entry(OUR_FATHER.join(lineBreak), OTCE_NAS.join(lineBreak), { name: 'Our Father' });
+    const prepared = prepare(source, [prayer]);
+
+    assert.deepEqual(prepared.restore(prepared.content), { content: filled, notices });
+  });
+}
+
 // ─── Performance ──────────────────────────────────────────
 
 // The largest source AI translation takes is 300,000 characters; a dictionary
