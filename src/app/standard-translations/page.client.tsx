@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { BookMarked, MoreHorizontal, Plus } from 'lucide-react';
+import { BookMarked, Globe, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { capture } from '@/lib/analytics';
 
@@ -22,14 +22,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -48,7 +40,7 @@ import { isRefusal, type Refusal } from '@/lib/action-refusal';
 import { buildListSearchParams, DEFAULT_PAGE_SIZE } from '@/lib/list-params';
 import { entryLabel } from '@/domain/standard-translation/entry-label';
 import { MoveToGeneralDialog, type PendingMove } from './move-to-general-dialog';
-import { scopeParam, withCompletedProjects } from './scope';
+import { scopeParam } from './scope';
 import { ScopeFilter } from './scope-filter';
 
 interface StandardTranslationsLanguage {
@@ -229,7 +221,7 @@ export default function StandardTranslationsClient({
                   <TableHead>Standard translation · {language.name}</TableHead>
                   <TableHead>Scope</TableHead>
                   <TableHead>Updated</TableHead>
-                  <TableHead className="w-10">
+                  <TableHead className="w-0">
                     <span className="sr-only">Actions</span>
                   </TableHead>
                 </TableRow>
@@ -237,13 +229,13 @@ export default function StandardTranslationsClient({
               <TableBody>
                 {list.rows.map((entry) => (
                   <TableRow key={entry.id}>
-                    <TableCell className="align-top font-medium whitespace-normal">
+                    <TableCell className="font-medium whitespace-normal">
                       {entry.name ?? <span className="text-muted-foreground font-normal">—</span>}
                     </TableCell>
-                    <TableCell className="max-w-80 align-top whitespace-normal">
+                    <TableCell className="max-w-80 whitespace-normal">
                       <p className="line-clamp-2">{entry.sourceText}</p>
                     </TableCell>
-                    <TableCell className="max-w-80 align-top whitespace-normal">
+                    <TableCell className="max-w-80 whitespace-normal">
                       <p className="line-clamp-2">
                         {entry.targetText}
                         {entry.fixedForm && (
@@ -253,18 +245,18 @@ export default function StandardTranslationsClient({
                         )}
                       </p>
                     </TableCell>
-                    <TableCell className="align-top">
+                    <TableCell>
                       {entry.sourceProject ? (
                         <Badge variant="outline">{entry.sourceProject.name}</Badge>
                       ) : (
                         <Badge variant="secondary">All projects</Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-muted-foreground align-top">
+                    <TableCell className="text-muted-foreground">
                       <UpdatedBy entry={entry} />
                     </TableCell>
-                    <TableCell className="align-top">
-                      <RowMenu
+                    <TableCell>
+                      <RowActions
                         entry={entry}
                         onEdit={() => editing.show(entry)}
                         onMove={() => handleMove(entry)}
@@ -276,20 +268,6 @@ export default function StandardTranslationsClient({
               </TableBody>
             </Table>
           </div>
-        )}
-
-        {list.hiddenCompletedCount > 0 && (
-          <p className="text-sm">
-            {list.hiddenCompletedCount} {list.hiddenCompletedCount === 1 ? 'entry' : 'entries'} from completed projects{' '}
-            {list.hiddenCompletedCount === 1 ? 'is' : 'are'} hidden.{' '}
-            <Button
-              variant="link"
-              className="h-auto p-0"
-              onClick={() => changeScope(withCompletedProjects(list.selection, projects))}
-            >
-              Show them
-            </Button>
-          </p>
         )}
 
         {list.total > 0 && (
@@ -380,7 +358,8 @@ function UpdatedBy({ entry }: { entry: StandardTranslationRow }) {
   );
 }
 
-function RowMenu({
+/** Everything one entry can have done to it, in a fixed order so Edit and Delete line up between rows. */
+function RowActions({
   entry,
   onEdit,
   onMove,
@@ -391,25 +370,36 @@ function RowMenu({
   onMove: () => void;
   onDelete: () => void;
 }) {
+  const label = entryLabel(entry);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" aria-label={`Actions for ${entryLabel(entry)}`} />}
-      >
-        <MoreHorizontal />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuGroup>
-          <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
-          {entry.sourceProject && <DropdownMenuItem onClick={onMove}>Move to all projects</DropdownMenuItem>}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem variant="destructive" onClick={onDelete}>
-            Delete…
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="flex justify-end gap-1">
+      {entry.sourceProject && (
+        <RowAction icon={Globe} tooltip="Move to all projects" label={`Move ${label} to all projects`} onClick={onMove} />
+      )}
+      <RowAction icon={Pencil} tooltip="Edit" label={`Edit ${label}`} onClick={onEdit} />
+      <RowAction icon={Trash2} tooltip="Delete" label={`Delete ${label}`} onClick={onDelete} />
+    </div>
+  );
+}
+
+function RowAction({
+  icon: Icon,
+  tooltip,
+  label,
+  onClick,
+}: {
+  icon: LucideIcon;
+  tooltip: string;
+  /** Names the entry too, which the tooltip leaves to the row. */
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} />}>
+        <Icon />
+      </TooltipTrigger>
+      <TooltipContent>{tooltip}</TooltipContent>
+    </Tooltip>
   );
 }
