@@ -24,7 +24,7 @@ import type { Edit } from '@/domain/scripture/scripture-check';
 import { frontmatterBlock } from '@/lib/frontmatter';
 import { renderInLayout } from './layout';
 import { findOccurrences, type OccurrenceKind } from './match';
-import { sourceKeyOf, stripLayout, toMatchForm } from './match-form';
+import { stripLayout, toMatchForm, type LayoutOptions } from './match-form';
 import type { StandardTranslationMatch } from './standard-translation.repository';
 import { termFinder } from './stem';
 
@@ -75,6 +75,8 @@ interface Span {
 interface Window extends Span {
   key: string;
   text: string;
+  /** The source's lines, which say whether a number starting a line is a list's or wording. */
+  layout: LayoutOptions;
   form?: { key: string; map: number[] };
   plain?: { text: string; words: number };
   /** The lines read once for terms: every term entry looks in them. */
@@ -205,13 +207,15 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
     line < translationLines.length ? translationLines[line] - 1 : translation.length;
 
   const windows = new Map<string, Window>();
-  const windowOf = (first: number, last: number): Window => {
+  const windowOf = (first: number, last: number, sourceFirst: number, sourceLast: number): Window => {
     const key = `${first}-${last}`;
     let window = windows.get(key);
     if (!window) {
       const from = translationLines[first - 1];
       const to = lineEnd(last);
-      window = { key, from, to, text: translation.slice(from, to) };
+      const sourceTo = sourceLast < sourceLines.length ? sourceLines[sourceLast] - 1 : source.length;
+      const layout = { translationOf: source.slice(sourceLines[sourceFirst - 1], sourceTo) };
+      window = { key, from, to, text: translation.slice(from, to), layout };
       windows.set(key, window);
     }
     return window;
@@ -222,7 +226,8 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
     let state = states.get(entry);
     if (!state) {
       state = {
-        key: sourceKeyOf(entry.targetText),
+        // The entry holds wording only: a number it starts with is an ordinal.
+        key: toMatchForm(entry.targetText, { translationOf: '' }).key,
         words: wordCount(entry.targetText),
         claimedTo: 0,
         exhausted: null,
@@ -277,7 +282,7 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
     const last = Math.min(lastLine + shift, translationLines.length);
     if (first > last) return item;
 
-    const window = windowOf(first, last);
+    const window = windowOf(first, last, firstLine, lastLine);
     const state = stateOf(entry);
     if (kind === 'term' || !lines) {
       const found = kind === 'term' ? findTerm(window, entry, state) : findVerbatim(window, state);
@@ -294,7 +299,7 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
     const furthest = Math.max(...ends);
     if (!found && furthest > last) {
       // It still has to start on the source's lines; further down it is another occurrence.
-      const longer = findVerbatim(windowOf(first, furthest), state);
+      const longer = findVerbatim(windowOf(first, furthest, firstLine, lastLine), state);
       if (longer && longer.from < window.to) found = longer;
     }
     if (found) {
@@ -312,7 +317,7 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
       ) {
         trimmed--;
       }
-      return windowOf(first, trimmed);
+      return windowOf(first, trimmed, firstLine, lastLine);
     });
     const variant = changed(item, windows, state, true);
     if (!variant) return item;
@@ -324,7 +329,7 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
 /** The entry's wording on the window's lines, in the simplified form, after the last one claimed. */
 function findVerbatim(window: Window, state: EntryState): Span | null {
   if (!state.key) return null;
-  window.form ??= toMatchForm(window.text);
+  window.form ??= toMatchForm(window.text, window.layout);
   const { key, map } = window.form;
   const start = lowerBound(key.length, state.claimedTo - window.from, (i) => map[i]);
   const attempt = `${window.key}@${start}`;
@@ -355,7 +360,7 @@ function findTerm<E extends StandardTranslationMatch>(window: Window, entry: E, 
 /** How like the entry's wording the window's is; 0 when it can't reach MIN_SAME_TEXT. */
 function likeness(window: Window, target: string, targetWords: number): number {
   window.plain ??= (() => {
-    const { text } = stripLayout(window.text);
+    const { text } = stripLayout(window.text, window.layout);
     return { text, words: wordCount(text) };
   })();
   const { text, words } = window.plain;
@@ -387,13 +392,13 @@ function changed<E extends StandardTranslationMatch>(
   if (best < MIN_SAME_TEXT) return null;
 
   const { text } = window.plain!;
-  window.form ??= toMatchForm(window.text);
+  window.form ??= toMatchForm(window.text, window.layout);
   const { key, map } = window.form;
   const edit: Edit | null = wholeLines
     ? {
         from: window.from,
         to: window.to,
-        insert: renderInLayout(window.text, item.entry.targetText).text,
+        insert: renderInLayout(window.text, item.entry.targetText, window.layout).text,
         expected: window.text,
       }
     : null;

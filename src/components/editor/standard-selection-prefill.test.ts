@@ -37,6 +37,18 @@ function select(text: string) {
 }
 
 describe('standardPrefill', () => {
+  it('keeps an ordinal number that starts the translation, and drops a list’s', () => {
+    const source = '## Third Sunday of Lent\n\n1. Our Father';
+    const translation = '## 3. neděle postní\n\n1. Oče náš';
+    const targetOf = (text: string) => {
+      const from = source.indexOf(text);
+      return standardPrefill({ source, from, to: from + text.length, translation }).targetText;
+    };
+
+    assert.equal(targetOf('Third Sunday of Lent'), '3. neděle postní');
+    assert.equal(targetOf('Our Father'), 'Oče náš');
+  });
+
   it('takes the wording of a selection inside the markers, and the same lines of the translation', () => {
     const prefill = standardPrefill({
       source: SOURCE,

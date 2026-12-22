@@ -157,6 +157,21 @@ test('a term is never changed: a line without it is missing, however like it', (
   assert.equal(item.state, 'missing');
 });
 
+test('the number of an ordinal is wording, in a list or out of it', () => {
+  const lent = [entry('Third Sunday of Lent', '3. neděle postní')];
+  for (const [source, start] of [
+    ['Third Sunday of Lent', ''],
+    ['> *Third Sunday of Lent*', '> '],
+    ['1. Third Sunday of Lent', '1. '],
+  ]) {
+    assert.equal(check(source, `${start}3. neděle postní`, lent)[0].state, 'used');
+
+    const [other] = check(source, `${start}2. neděle postní`, lent);
+    assert.equal(other.state, 'changed');
+    assert.equal(other.edit?.insert, `${start}3. neděle postní`);
+  }
+});
+
 // ─── Missing ──────────────────────────────────────────────
 
 test('lines with other text are missing', () => {

@@ -43,6 +43,18 @@ interface Line {
   to: number;
   /** Nothing after the prefix: a stanza break. */
   blank: boolean;
+  /** The number the line starts with ("3." or "3)"), as written; null when there is none. */
+  number: string | null;
+}
+
+export interface LayoutOptions {
+  /**
+   * The source this text translates. Many languages write ordinals as "3.", so
+   * a number starting a line ("3. neděle postní") looks like a list item. It is
+   * one only when the same line of the source starts with the same number;
+   * otherwise it is wording. Without a source, every such number is a list item.
+   */
+  translationOf?: string;
 }
 
 // Zero-width and format characters are not \s, but read as space: a word
@@ -54,6 +66,7 @@ const WORD = /[\p{L}\p{N}]/u;
 const INDENT = /^[ \t]+/;
 const QUOTE = /^(?:>[ \t]*)+/;
 const LIST = /^(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)/;
+const NUMBER = /^\d{1,9}[.)](?=[ \t])/;
 const HEADING = /^#{1,6}(?:[ \t]+|$)/;
 const DELIMITER_RUN = /\*+|_+/g;
 
@@ -127,7 +140,9 @@ function cutWrappers(raw: string, spans: Span[], cuts: Cut[]): boolean {
  * breaks, and emphasis around a whole paragraph or, failing that, around
  * single lines (the Glory Be italicises each line on its own).
  */
-function readLayout(raw: string): { lines: Line[]; cuts: Cut[] } {
+function readLayout(raw: string, { translationOf }: LayoutOptions = {}): { lines: Line[]; cuts: Cut[] } {
+  const listNumbers = translationOf === undefined ? null : numbersIn(translationOf);
+  let written = 0;
   const cuts: Cut[] = [];
   // Everything here is linear in the text: this runs on a 20,000-character
   // entry for every save, and over whole documents when matching. Comments are
@@ -156,10 +171,11 @@ function readLayout(raw: string): { lines: Line[]; cuts: Cut[] } {
     start = end + 1;
     const inComment = commentAt(lineStart);
     if (!inComment && BLANK_ONLY.test(text)) {
-      lines.push({ start: lineStart, end, marker: end, body: end, from: end, to: end, blank: true });
+      lines.push({ start: lineStart, end, marker: end, body: end, from: end, to: end, blank: true, number: null });
       continue;
     }
 
+    let number: string | null = null;
     let pos = inComment ? Math.min(inComment.to, end) : lineStart;
     let marker = lineStart;
     const eat = (pattern: RegExp, part: LayoutPart) => {
@@ -173,9 +189,11 @@ function readLayout(raw: string): { lines: Line[]; cuts: Cut[] } {
       eat(INDENT, 'indentation');
       eat(QUOTE, 'blockquote');
       marker = pos;
-      if (!eat(LIST, 'list')) eat(HEADING, 'heading');
+      number = NUMBER.exec(raw.slice(pos, end))?.[0] ?? null;
+      const isWording = number !== null && listNumbers !== null && listNumbers[written] !== number;
+      if (!isWording && !eat(LIST, 'list')) eat(HEADING, 'heading');
       if (BLANK_ONLY.test(raw.slice(pos, end))) {
-        lines.push({ start: lineStart, end, marker, body: pos, from: pos, to: pos, blank: true });
+        lines.push({ start: lineStart, end, marker, body: pos, from: pos, to: pos, blank: true, number: null });
         continue;
       }
     }
@@ -198,7 +216,8 @@ function readLayout(raw: string): { lines: Line[]; cuts: Cut[] } {
     while (to > pos && isFiller(to - 1)) to--;
     let from = pos;
     while (from < to && isFiller(from)) from++;
-    lines.push({ start: lineStart, end, marker, body, from, to, blank: false });
+    lines.push({ start: lineStart, end, marker, body, from, to, blank: false, number });
+    written++;
   }
 
   // Paragraphs run between blank lines; a comment-only line doesn't end one.
@@ -217,6 +236,10 @@ function readLayout(raw: string): { lines: Line[]; cuts: Cut[] } {
 
   return { lines, cuts };
 }
+
+/** The number each line of the text starts with, blank lines left out. */
+const numbersIn = (raw: string): (string | null)[] =>
+  readLayout(raw).lines.flatMap((line) => (line.blank ? [] : [line.number]));
 
 function droppedBy(length: number, cuts: Cut[]): Uint8Array {
   const dropped = new Uint8Array(length);
@@ -247,8 +270,8 @@ const FOLD = new Map<string, string>([
  * layout lies between its words, and none around it. A character whose lower
  * case is longer ("İ" → "i̇") maps every character it produced to itself.
  */
-export function toMatchForm(raw: string): { key: string; map: number[] } {
-  const dropped = droppedBy(raw.length, readLayout(raw).cuts);
+export function toMatchForm(raw: string, options?: LayoutOptions): { key: string; map: number[] } {
+  const dropped = droppedBy(raw.length, readLayout(raw, options).cuts);
   for (const run of raw.matchAll(DELIMITER_RUN)) {
     if (isDelimiter(raw, run.index, run.index + run[0].length)) dropped.fill(1, run.index, run.index + run[0].length);
   }
@@ -295,8 +318,8 @@ export const sourceKeyOf = (text: string): string => toMatchForm(text).key;
  * and formatting inside the text kept, the layout around it removed. Lists
  * what it removed, each part once, so the add dialog can say what it left out.
  */
-export function stripLayout(raw: string): { text: string; removed: LayoutPart[] } {
-  const { lines, cuts } = readLayout(raw);
+export function stripLayout(raw: string, options?: LayoutOptions): { text: string; removed: LayoutPart[] } {
+  const { lines, cuts } = readLayout(raw, options);
   const dropped = droppedBy(raw.length, cuts);
 
   const out: string[] = [];
@@ -352,8 +375,8 @@ export interface LineLayout {
 }
 
 /** Each line of `raw`, cut into its layout and its wording as `toMatchForm` and `stripLayout` read them. */
-export function readLines(raw: string): LineLayout[] {
-  const { lines, cuts } = readLayout(raw);
+export function readLines(raw: string, options?: LayoutOptions): LineLayout[] {
+  const { lines, cuts } = readLayout(raw, options);
   // Wrappers are the only emphasis cuts: pairs at the ends of a line or paragraph.
   const opens = new Map<number, number>();
   const closes = new Map<number, number>();
