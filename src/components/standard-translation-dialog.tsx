@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { Info } from 'lucide-react';
+import { Info, TriangleAlert } from 'lucide-react';
 
 import { describeRemovedLayout } from '@/components/standard-translations/layout-notice';
 import { Button } from '@/components/ui/button';
@@ -78,6 +78,12 @@ export function StandardTranslationDialog({ open, onOpenChange, ...props }: Stan
   );
 }
 
+/** "1 line", "3 lines": the blank line between two stanzas is one too. */
+function lineCount(text: string): string {
+  const count = text.split('\n').length;
+  return `${count} ${count === 1 ? 'line' : 'lines'}`;
+}
+
 function EntryForm({
   language,
   projects,
@@ -98,10 +104,11 @@ function EntryForm({
   const [error, setError] = useState<string | null>(null);
 
   const source = stripLayout(sourceText);
-  const target = stripLayout(targetText);
+  const target = stripLayout(targetText, { translationOf: sourceText });
   const removed = [...new Set<LayoutPart>([...source.removed, ...target.removed])];
   const layoutNotice = describeRemovedLayout(removed);
   const complete = source.text.trim() !== '' && target.text.trim() !== '';
+  const linesDiffer = complete && lineCount(source.text) !== lineCount(target.text);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -168,6 +175,19 @@ function EntryForm({
             />
           </Field>
         </div>
+
+        {linesDiffer && (
+          <div
+            role="status"
+            className="border-warning/30 bg-warning/10 flex items-start gap-2 rounded-lg border px-3 py-2.5"
+          >
+            <TriangleAlert className="text-warning mt-0.5 size-4 shrink-0" aria-hidden />
+            <p className="text-muted-foreground text-sm">
+              The source has {lineCount(source.text)}, the translation has {lineCount(target.text)}. With the same
+              number, the text below it in a document stays in line with its source.
+            </p>
+          </div>
+        )}
 
         {layoutNotice && (
           <div role="status" className="border-info/30 bg-info/10 flex items-start gap-2 rounded-lg border px-3 py-2.5">
