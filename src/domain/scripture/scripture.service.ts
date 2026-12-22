@@ -13,7 +13,7 @@ import {
 import { choosePassage, scoreAgainst, type Choice } from './numbering';
 import { findReadings, isWholeQuote, MIN_SAME_PASSAGE, MIN_SIMILARITY } from './passages';
 
-export { similarity, type Reading };
+export { similarity };
 
 /**
  * Scripture is never translated by the AI. Before the source goes to the model,
