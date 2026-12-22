@@ -7,7 +7,7 @@
  * Pure and free of server imports: the editor and AI translation share it.
  */
 
-import { emphasisOf, readLines, type LineLayout } from './match-form';
+import { emphasisOf, readLines, type LayoutOptions, type LineLayout } from './match-form';
 
 /**
  * What to check after a render, each worth a warning:
@@ -49,8 +49,12 @@ function shapeOf(blanks: boolean[]): string {
  * one italic line (soft breaks render as spaces: `breaks: false` in
  * `src/lib/markdown.ts`) and the entry's line breaks survive for the editor.
  */
-export function renderInLayout(occurrence: string, target: string): { text: string; notices: LayoutNotice[] } {
-  const lines = readLines(occurrence);
+export function renderInLayout(
+  occurrence: string,
+  target: string,
+  options?: LayoutOptions,
+): { text: string; notices: LayoutNotice[] } {
+  const lines = readLines(occurrence, options);
   const targetLines = target.split('\n');
   const wording = lines.filter(isWording);
   if (wording.length === 0) return { text: target, notices: [] };

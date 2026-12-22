@@ -270,8 +270,8 @@ const FOLD = new Map<string, string>([
  * layout lies between its words, and none around it. A character whose lower
  * case is longer ("İ" → "i̇") maps every character it produced to itself.
  */
-export function toMatchForm(raw: string): { key: string; map: number[] } {
-  const dropped = droppedBy(raw.length, readLayout(raw).cuts);
+export function toMatchForm(raw: string, options?: LayoutOptions): { key: string; map: number[] } {
+  const dropped = droppedBy(raw.length, readLayout(raw, options).cuts);
   for (const run of raw.matchAll(DELIMITER_RUN)) {
     if (isDelimiter(raw, run.index, run.index + run[0].length)) dropped.fill(1, run.index, run.index + run[0].length);
   }
@@ -375,8 +375,8 @@ export interface LineLayout {
 }
 
 /** Each line of `raw`, cut into its layout and its wording as `toMatchForm` and `stripLayout` read them. */
-export function readLines(raw: string): LineLayout[] {
-  const { lines, cuts } = readLayout(raw);
+export function readLines(raw: string, options?: LayoutOptions): LineLayout[] {
+  const { lines, cuts } = readLayout(raw, options);
   // Wrappers are the only emphasis cuts: pairs at the ends of a line or paragraph.
   const opens = new Map<number, number>();
   const closes = new Map<number, number>();

@@ -103,7 +103,9 @@ export function standardPrefill({
 
   const translationLines = translation.split('\n');
   const takenTo = Math.min(lastLine, translationLines.length);
-  const targetStripped = stripLayout(translationLines.slice(firstLine - 1, takenTo).join('\n'));
+  const targetStripped = stripLayout(translationLines.slice(firstLine - 1, takenTo).join('\n'), {
+    translationOf: source.split('\n').slice(firstLine - 1, lastLine).join('\n'),
+  });
   const taken = targetStripped.text.trim() !== '';
 
   return {
