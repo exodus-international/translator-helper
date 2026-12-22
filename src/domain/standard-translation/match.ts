@@ -95,7 +95,8 @@ const isDigit = (char: string | undefined) => char !== undefined && char >= '0' 
  * the general entries and those of the document's project; where both have
  * the same source, the project's wins. The longest match wins and matches
  * never overlap; between overlapping matches of the same length, the entry
- * listed first wins. Nothing matches in `skip`, as nothing does in a placeholder.
+ * listed first wins. Nothing matches in `skip`, as nothing does in a
+ * placeholder, or in part of a web address or an HTML tag.
  */
 export function findOccurrences<E extends MatchableEntry>(
   text: string,
@@ -105,6 +106,7 @@ export function findOccurrences<E extends MatchableEntry>(
   const { key, map } = toMatchForm(text);
   const raw = readRaw(text);
   const closed = closedCounts(text, skip);
+  const inMarkup = insideMarkup(text);
   // Longest first, so a match only has to check its own ends against the
   // matches taken before it: one at least as long that overlapped it would
   // cover one of them.
@@ -117,7 +119,7 @@ export function findOccurrences<E extends MatchableEntry>(
       if (taken[at] || taken[end - 1] || !onWordBoundaries(key, at, end)) continue;
       const from = map[at];
       const to = map[end - 1] + 1;
-      if (closed[to] > closed[from]) continue;
+      if (closed[to] > closed[from] || inMarkup[from] || inMarkup[to]) continue;
       taken.fill(1, at, end);
       const kind = entry.fixedForm || standsAlone(raw, from, to) ? 'verbatim' : 'term';
       occurrences.push({ entry, from, to, kind, lines: wholeLines(raw, from, to) });
@@ -163,6 +165,49 @@ function closedCounts(text: string, skip: readonly { from: number; to: number }[
   const counts = new Int32Array(text.length + 1);
   for (let i = 0; i < text.length; i++) counts[i + 1] = counts[i] + marked[i];
   return counts;
+}
+
+// What the reader doesn't see, where a translated word would break a link.
+const HTML_TAG = /<\/?[a-z][^<>]*>/gi;
+const BARE_URL = /(?:https?:\/\/|mailto:|www\.)[^\s<>)\]"]+/gi;
+/** `[text][label]`, and `[label]: address` on a line of its own. */
+const LINK_LABEL = /(?<=\])\[[^\]\n]*\]/g;
+const LINK_DEFINITION = /^ {0,3}\[[^\]\n]+\]:[ \t]*\S+/gm;
+
+/**
+ * For each raw index, whether it lies inside a link's or image's address, a
+ * bare address, a link label or an HTML tag: strictly inside, so an entry may
+ * hold a whole one or sit right next to it. A link's text and title are wording.
+ */
+function insideMarkup(text: string): Uint8Array {
+  const inside = new Uint8Array(text.length + 1);
+  const close = (from: number, to: number) => {
+    if (to > from + 1) inside.fill(1, from + 1, to);
+  };
+  for (const pattern of [HTML_TAG, BARE_URL, LINK_LABEL, LINK_DEFINITION]) {
+    for (const match of text.matchAll(pattern)) close(match.index, match.index + match[0].length);
+  }
+  for (let open = text.indexOf(']('); open !== -1; ) {
+    const end = addressEnd(text, open + 2);
+    close(open + 1, end);
+    open = text.indexOf('](', end);
+  }
+  return inside;
+}
+
+/** One past the address that starts a link's `(…)` at `start`: up to a space, or the `)` that closes it. */
+function addressEnd(text: string, start: number): number {
+  let i = skipSpaces(text, start);
+  if (text[i] === '<') {
+    while (i < text.length && text[i] !== '>' && text[i] !== '\n') i++;
+    return Math.min(i + 1, text.length);
+  }
+  let depth = 0;
+  for (; i < text.length && !isBlank(text[i]); i++) {
+    if (text[i] === '(') depth++;
+    else if (text[i] === ')' && depth-- === 0) break;
+  }
+  return i;
 }
 
 /** One past the `{{name:n}}` that starts at `open`, or -1. */
