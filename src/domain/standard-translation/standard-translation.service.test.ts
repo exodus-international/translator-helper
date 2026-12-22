@@ -108,7 +108,7 @@ test('the same entry twice gets a placeholder each, each in its own layout', () 
 
   assert.equal(
     prepared.restore('{{std:1}}\n\n{{std:2}}').content,
-    `*${GLORY_BE_HR}*\n\n> ${GLORY_BE_HR.replace('\n', '\n> ')}`,
+    `*${GLORY_BE_HR.replace('\n', ' ')}*\n\n> ${GLORY_BE_HR.replace('\n', '\n> ')}`,
   );
 });
 
@@ -275,7 +275,10 @@ test('a pause marker moved to the end of a reflowed entry is a warning', () => {
 
   assert.deepEqual(prepared.restore('{{std:1}}'), {
     content: `> *${GLORY_BE_HR.replace('\n', ' ')}* <!-- pause-duration="5s" -->`,
-    notices: ['A pause marker inside "Glory Be" was moved to its end; check where it belongs.'],
+    notices: [
+      '"Glory Be" takes a different number of lines than in the source; check that the text below it is still in line.',
+      'A pause marker inside "Glory Be" was moved to its end; check where it belongs.',
+    ],
   });
 });
 
@@ -474,6 +477,76 @@ test('a pause marker inside an inline standard text goes after it, with a warnin
   assert.equal(content, 'Moli: Slava Ocu, i Sinu. Amen. <!-- pause-duration="5s" -->');
   assert.deepEqual(notices, ['A pause marker inside "Glory Be" was moved to its end; check where it belongs.']);
 });
+
+// ─── The same prayer on another number of lines ───────────
+
+const OUR_FATHER = [
+  'Our Father, who art in heaven,',
+  'hallowed be thy name;',
+  'thy kingdom come,',
+  'thy will be done.',
+];
+const OTCE_NAS = ['Otče náš, jenž jsi na nebesích,', 'posvěť se jméno tvé;', 'přijď království tvé,', 'buď vůle tvá.'];
+const LINES_DIFFER =
+  '"Our Father" takes a different number of lines than in the source; check that the text below it is still in line.';
+const PAUSE = '<!-- pause-duration="2s" -->';
+
+const LINE_COUNTS: Array<[name: string, entry: [string, string], source: string, filled: string, notices: string[]]> = [
+  ['4 lines on 4', ['\n', '\n'], OUR_FATHER.join('\n'), OTCE_NAS.join('\n'), []],
+  ['4 lines on 1', ['\n', '\n'], OUR_FATHER.join(' '), OTCE_NAS.join(' '), []],
+  ['1 line on 4', [' ', ' '], OUR_FATHER.join('\n'), OTCE_NAS.join(' '), [LINES_DIFFER]],
+  [
+    '4 lines on 2',
+    ['\n', '\n'],
+    `${OUR_FATHER.slice(0, 2).join(' ')}\n${OUR_FATHER.slice(2).join(' ')}`,
+    OTCE_NAS.join('\n'),
+    [LINES_DIFFER],
+  ],
+  [
+    '4 lines on 1 with a pause marker inside',
+    ['\n', '\n'],
+    `${OUR_FATHER.slice(0, 2).join(' ')} ${PAUSE} ${OUR_FATHER.slice(2).join(' ')}`,
+    `${OTCE_NAS.join(' ')} ${PAUSE}`,
+    ['A pause marker inside "Our Father" was moved to its end; check where it belongs.'],
+  ],
+];
+for (const [name, [english, czech], source, filled, notices] of LINE_COUNTS) {
+  test(`a standard text of ${name}`, () => {
+    const prayer = entry(OUR_FATHER.join(english), OTCE_NAS.join(czech), { name: 'Our Father' });
+    const prepared = prepare(`${source}\n\nEnd.`, [prayer]);
+
+    assert.deepEqual(prepared.restore(prepared.content), { content: `${filled}\n\nEnd.`, notices });
+  });
+}
+
+const LOST_BREAK = 'A <br> inside "Our Father" was left out, as its lines differ; add it where it belongs.';
+const TAGGED: Array<[name: string, entryBreak: string, source: string, filled: string, notices: string[]]> = [
+  ['4 lines stay 4 lines', '\n', OUR_FATHER.join('<br>\n'), OTCE_NAS.join('<br>\n'), []],
+  ['phrases on one line stay on it', '\n', OUR_FATHER.join('<br>'), OTCE_NAS.join('<br>'), []],
+  ['one is not lost without a notice', ' ', OUR_FATHER.join('<br>'), OTCE_NAS.join(' '), [LOST_BREAK]],
+  [
+    'inside a sentence it stays',
+    '\n',
+    `Say “${OUR_FATHER.join('<br>')}” and rest.`,
+    `Say “${OTCE_NAS.join('<br>')}” and rest.`,
+    [],
+  ],
+  [
+    'inside a sentence one is not lost without a notice',
+    ' ',
+    `Say “${OUR_FATHER.join('<br>')}” and rest.`,
+    `Say “${OTCE_NAS.join(' ')}” and rest.`,
+    [LOST_BREAK],
+  ],
+];
+for (const [name, lineBreak, source, filled, notices] of TAGGED) {
+  test(`a standard text with <br>: ${name}`, () => {
+    const prayer = entry(OUR_FATHER.join(lineBreak), OTCE_NAS.join(lineBreak), { name: 'Our Father' });
+    const prepared = prepare(source, [prayer]);
+
+    assert.deepEqual(prepared.restore(prepared.content), { content: filled, notices });
+  });
+}
 
 // ─── Performance ──────────────────────────────────────────
 

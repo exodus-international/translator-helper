@@ -10,6 +10,7 @@ import type { StandardTranslationEditorEntry } from '@/domain/standard-translati
 import { formatLastActive } from '@/lib/format';
 import { ArrowUpRight, Check, ChevronRight, Pencil, Replace, X } from 'lucide-react';
 import type { StandardHost } from './standard-host';
+import { editWarning } from './standard-check-rows';
 import { diffLines } from './standard-lines';
 import { WordDiff } from './scripture-parts';
 
@@ -49,6 +50,7 @@ export function StandardCard({ item, host, readOnly, pinned, onUse, onClose }: S
   const changed = item.state === 'changed';
   const title = entryLabel(entry);
   const use = !readOnly && changed ? item.edit : null;
+  const warning = use && editWarning(item.editNotices);
 
   return (
     <div
@@ -96,6 +98,7 @@ export function StandardCard({ item, host, readOnly, pinned, onUse, onClose }: S
                 </div>
               </div>
             )}
+            {warning && <p className="text-xs text-warning">{warning}</p>}
           </>
         ) : (
           <p className="flex items-center gap-1 text-xs text-success">

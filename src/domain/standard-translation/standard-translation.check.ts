@@ -22,7 +22,7 @@ import { diffWords, similarity, type DiffPart } from '@/domain/scripture/citatio
 import type { TextRange } from '@/domain/scripture/passages';
 import type { Edit } from '@/domain/scripture/scripture-check';
 import { frontmatterBlock } from '@/lib/frontmatter';
-import { renderInLayout } from './layout';
+import { renderInLayout, type LayoutNotice } from './layout';
 import { findOccurrences, type OccurrenceKind } from './match';
 import { stripLayout, toMatchForm, type LayoutOptions } from './match-form';
 import type { StandardTranslationMatch } from './standard-translation.repository';
@@ -50,6 +50,8 @@ export interface StandardCheckItem<E> {
    * and which words of the line are the variant is a guess.
    */
   edit: Edit | null;
+  /** What `edit` changes besides the words, such as how many lines the text takes; empty without one. */
+  editNotices: LayoutNotice[];
 }
 
 /**
@@ -132,7 +134,7 @@ function readLineMap(text: string, starts: number[]): LineMap {
 
 /** How many lines `target` takes when written over the source's `lines`, as AI translation writes it. */
 function writtenLines(lines: string, target: string): number {
-  if (!lines.includes('\n') && !target.includes('\n')) return 1;
+  if (!lines.includes('\n')) return 1;
   return renderInLayout(lines, target).text.split('\n').length;
 }
 
@@ -243,12 +245,13 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
 
   /**
    * The lines the text may end on, starting on `first`: as many as the
-   * source's, as many as the entry takes when written there, or as many as
-   * leave its paragraph the lines the source's has after it (an entry
-   * rewritten since, whose old text had another count).
+   * source's; as many as the entry takes when written there; as many as it has
+   * itself (a translator may set a prayer in its stanzas); or as many as leave
+   * its paragraph the lines the source's has after it (an entry rewritten
+   * since, whose old text had another count).
    */
-  const lastLinesOf = (first: number, sourceFirst: number, sourceLast: number, written: number): number[] => {
-    const ends = [sourceLast + shift, first + written - 1];
+  const lastLinesOf = (first: number, sourceFirst: number, sourceLast: number, counts: number[]): number[] => {
+    const ends = [sourceLast + shift, ...counts.map((count) => first + count - 1)];
     if (inSource.paragraphEnd[sourceFirst] >= sourceLast) {
       ends.push(inTranslation.paragraphEnd[first] - (inSource.paragraphEnd[sourceLast] - sourceLast));
     }
@@ -276,6 +279,7 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
       diff: null,
       changedWords: 0,
       edit: null,
+      editNotices: [],
     };
     // A translation shorter than the source has fewer of the lines: what is left of them is checked.
     const first = Math.max(firstLine + shift, firstBodyLine);
@@ -294,7 +298,7 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
     }
 
     const written = writtenLines(sourceBody.slice(lines.from, lines.to), entry.targetText);
-    const ends = lastLinesOf(first, firstLine, lastLine, written);
+    const ends = lastLinesOf(first, firstLine, lastLine, [written, entry.targetText.split('\n').length]);
     let found = findVerbatim(window, state);
     const furthest = Math.max(...ends);
     if (!found && furthest > last) {
@@ -394,14 +398,13 @@ function changed<E extends StandardTranslationMatch>(
   const { text } = window.plain!;
   window.form ??= toMatchForm(window.text, window.layout);
   const { key, map } = window.form;
-  const edit: Edit | null = wholeLines
-    ? {
-        from: window.from,
-        to: window.to,
-        insert: renderInLayout(window.text, item.entry.targetText, window.layout).text,
-        expected: window.text,
-      }
-    : null;
+  const written = wholeLines ? renderInLayout(window.text, item.entry.targetText, window.layout) : null;
+  const edit: Edit | null = written && {
+    from: window.from,
+    to: window.to,
+    insert: written.text,
+    expected: window.text,
+  };
   return {
     item: {
       ...item,
@@ -410,6 +413,7 @@ function changed<E extends StandardTranslationMatch>(
       diff: diffWords(text, item.entry.targetText),
       changedWords: changedWords(text, item.entry.targetText),
       edit,
+      editNotices: written?.notices ?? [],
     },
     window,
   };

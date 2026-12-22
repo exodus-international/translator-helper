@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { StandardState } from '@/domain/standard-translation/standard-translation.check';
-import { standardRowDetail, standardRowName, type StandardRowItem } from './standard-check-rows';
+import { editWarning, standardRowDetail, standardRowName, type StandardRowItem } from './standard-check-rows';
 
 function item(
   state: StandardState,
@@ -24,6 +24,7 @@ function item(
     diff: null,
     changedWords,
     edit: null,
+    editNotices: [],
   };
 }
 
@@ -44,4 +45,13 @@ test('a term is named by its wording, anything else by its name or source', () =
   assert.equal(standardRowName(item('used', { kind: 'term', name: 'Sign' })), 'znak križa');
   assert.equal(standardRowName(item('used', { name: 'Sign' })), 'Sign');
   assert.equal(standardRowName(item('used')), 'Sign of the Cross');
+});
+
+test('what the standard text changes besides the words is one sentence', () => {
+  assert.equal(editWarning([]), null);
+  assert.equal(editWarning(['formatting-differs']), null);
+  assert.equal(
+    editWarning(['pause-moved', 'breaks-lost']),
+    'With the standard text, a pause marker moves to the end of the text; a <br> is left out.',
+  );
 });

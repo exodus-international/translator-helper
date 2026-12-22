@@ -7,16 +7,19 @@
  * Pure and free of server imports: the editor and AI translation share it.
  */
 
-import { emphasisOf, readLines, type LayoutOptions, type LineLayout } from './match-form';
+import { BREAK_TAG, emphasisOf, readLines, type LayoutOptions, type LineLayout } from './match-form';
 
 /**
  * What to check after a render, each worth a warning:
- * - `pause-moved`: the line counts differed, so a comment (a pause marker)
- *   that wasn't on the occurrence's last line was moved to the end of it.
+ * - `lines-differ`: the text takes another number of lines than the
+ *   occurrence, so what is below it is no longer in line with the source.
+ * - `pause-moved`: a comment (a pause marker) had no place of its own, inside
+ *   a line or on one the entry doesn't have, and was moved to the text's end.
+ * - `breaks-lost`: a `<br>` had no line of the entry to end, and was left out.
  * - `formatting-differs`: the formatting inside the wording differs between
  *   the occurrence and the entry; the entry's is kept.
  */
-export type LayoutNotice = 'pause-moved' | 'formatting-differs';
+export type LayoutNotice = 'lines-differ' | 'pause-moved' | 'breaks-lost' | 'formatting-differs';
 
 const isBlank = (line: string) => line.trim() === '';
 const isWording = (line: LineLayout) => !line.blank && line.text !== '';
@@ -41,13 +44,13 @@ function shapeOf(blanks: boolean[]): string {
  *
  * When the occurrence's lines and stanzas have the shape of the entry's, line
  * i of the entry takes the place of the wording on line i, and everything else
- * on that line stays. Otherwise the entry's lines and stanzas are used, as
- * `reflow` lays them out.
+ * on that line stays. An occurrence on one line keeps to one line, the entry's
+ * lines joined with a space: a document is translated line for line, and an
+ * extra line would put everything below it out of step. Otherwise the entry's
+ * lines and stanzas are used, as `reflow` lays them out.
  *
- * A single italic line stays one italic line: the entry's lines are kept, with
- * the italics opening on the first and closing on the last, so they render as
- * one italic line (soft breaks render as spaces: `breaks: false` in
- * `src/lib/markdown.ts`) and the entry's line breaks survive for the editor.
+ * `<br>`s inside a line divide it into the lines a reader sees: when the entry
+ * has as many, each takes its place between them, on the same line.
  */
 export function renderInLayout(
   occurrence: string,
@@ -60,33 +63,81 @@ export function renderInLayout(
   if (wording.length === 0) return { text: target, notices: [] };
 
   const notices: LayoutNotice[] = [];
-  const sameShape =
-    shapeOf(lines.filter((line) => line.blank || isWording(line)).map((line) => line.blank)) ===
-    shapeOf(targetLines.map(isBlank));
-  let text: string;
-  if (sameShape) {
-    text = lineForLine(lines, targetLines.filter((line) => !isBlank(line)));
-  } else {
-    const reflowed = reflow(lines, targetLines);
-    text = reflowed.text;
-    if (reflowed.moved) notices.push('pause-moved');
-  }
+  const targetShape = shapeOf(targetLines.map(isBlank));
+  const stanzas = lines.filter((line) => line.blank || isWording(line));
+  const sameShape = shapeOf(stanzas.map((line) => line.blank)) === targetShape;
+  const samePhrases =
+    shapeOf(stanzas.flatMap((line) => (line.blank ? [true] : phraseEnds(line.text).map(() => false)))) === targetShape;
+  const targetWording = targetLines.filter((line) => !isBlank(line));
+  let rendered: { text: string; moved: boolean };
+  if (samePhrases) rendered = lineForLine(lines, onPhrases(wording, targetWording));
+  else if (sameShape) rendered = lineForLine(lines, targetWording);
+  else if (wording.length === 1) rendered = lineForLine(lines, [targetWording.join(' ')]);
+  else rendered = reflow(lines, targetLines);
+
+  if (rendered.text.split('\n').length !== lines.length) notices.push('lines-differ');
+  if (rendered.moved) notices.push('pause-moved');
+  if (breakTags(rendered.text) < breakTags(occurrence)) notices.push('breaks-lost');
   const inner = (raw: string) => emphasisOf(raw).join();
-  if (inner(wording.map((line) => line.text).join('\n')) !== inner(target)) notices.push('formatting-differs');
-  return { text, notices };
+  if (inner(wording.map((line) => line.text.replace(COMMENT, '')).join('\n')) !== inner(target)) {
+    notices.push('formatting-differs');
+  }
+  return { text: rendered.text, notices };
 }
 
 const join = (line: LineLayout, text: string) =>
   line.prefix + line.marker + line.lead + line.open + text + line.close + line.tail;
 
-/** The same shape: each line of the entry replaces the wording of its line. */
-function lineForLine(lines: LineLayout[], wording: string[]): string {
-  let next = 0;
-  return lines.map((line) => join(line, isWording(line) ? wording[next++] : line.text)).join('\n');
+/** A comment inside a line's wording, which is on that line whole; one that spans lines is in their leads and tails. */
+const COMMENT = /<!--(?:(?!<!--)[\s\S])*?-->/g;
+const commentsIn = (text: string): string[] => text.match(COMMENT) ?? [];
+const afterText = (comments: string[]) => comments.map((comment) => ` ${comment}`).join('');
+
+const breakTags = (text: string) => text.replace(COMMENT, '').match(BREAK_TAG)?.length ?? 0;
+
+/** What follows each phrase of a line's wording that `<br>`s divide: the break, or '' after the last. */
+function phraseEnds(line: string): string[] {
+  const text = line.replace(COMMENT, '');
+  const ends: string[] = [];
+  let at = 0;
+  for (const { index, 0: tags } of text.matchAll(/(?:<br[ \t]*\/?>[ \t]*)+/gi)) {
+    const phrase = text.slice(at, index);
+    ends.push(phrase.slice(phrase.trimEnd().length) + tags);
+    at = index + tags.length;
+  }
+  return [...ends, ''];
 }
 
-/** A hard break ending a line's tail (`\` or two or more spaces), or ''. */
+/** The entry's lines as the wording of each of `lines`, one for each phrase on it, the `<br>`s between them kept. */
+function onPhrases(lines: LineLayout[], target: string[]): string[] {
+  let next = 0;
+  return lines.map((line) =>
+    phraseEnds(line.text)
+      .map((end) => target[next++] + end)
+      .join(''),
+  );
+}
+
+/**
+ * Each of `wording` takes the place of the wording on its line. The comments
+ * inside the lines go after the last: which of the new words they belong
+ * between can't be known.
+ */
+function lineForLine(lines: LineLayout[], wording: string[]): { text: string; moved: boolean } {
+  const moved = lines.flatMap((line) => commentsIn(line.text));
+  let next = 0;
+  const out = lines.map((line) => {
+    if (!isWording(line)) return join(line, line.text);
+    const text = wording[next++];
+    return join(next === wording.length ? { ...line, close: line.close + afterText(moved) } : line, text);
+  });
+  return { text: out.join('\n'), moved: moved.length > 0 };
+}
+
+/** A hard break ending a line's tail (`<br>`, `\` or two or more spaces), or ''. */
 function hardBreakIn(tail: string): string {
+  const tag = /<br[ \t]*\/?>[ \t]*$/i.exec(tail);
+  if (tag) return tag[0];
   if (tail.endsWith('\\')) return '\\';
   let spaces = tail.length;
   while (spaces > 0 && (tail[spaces - 1] === ' ' || tail[spaces - 1] === '\t')) spaces--;
@@ -138,7 +189,8 @@ function wrapperOf(lines: LineLayout[]): { open: string; close: string; each: 'l
  * when it holds none. A comment spanning lines leaves a piece on each, so a
  * piece counts too.
  */
-const extraIn = (layout: string) => (layout.includes('<!--') || layout.includes('-->') ? layout.trim() : '');
+const extraIn = (layout: string) =>
+  layout.includes('<!--') || layout.includes('-->') ? layout.replace(BREAK_TAG, '').trim() : '';
 
 /**
  * A Markdown heading is one line: the entry's first stanza joined into one,
@@ -183,10 +235,11 @@ function reflow(lines: LineLayout[], entryLines: string[]): { text: string; move
   for (const line of lines) {
     if (line.blank) continue;
     if (line !== first) extras.push(extraIn(line.lead));
+    extras.push(...commentsIn(line.text));
     if (line !== last) extras.push(extraIn(line.tail.slice(0, line.tail.length - hardBreakIn(line.tail).length)));
   }
   const moved = extras.filter((extra) => extra !== '');
-  const lastEnd = moved.map((extra) => ` ${extra}`).join('') + last.tail;
+  const lastEnd = afterText(moved) + last.tail;
 
   let lastWording = target.length - 1;
   while (lastWording > 0 && isBlank(target[lastWording])) lastWording--;

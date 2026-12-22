@@ -12,7 +12,7 @@ import type { EditorView } from '@codemirror/view';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { applyEdits, revealRange } from './cm-scripture';
-import { standardRowDetail, standardRowName, type StandardRowItem } from './standard-check-rows';
+import { editWarning, standardRowDetail, standardRowName, type StandardRowItem } from './standard-check-rows';
 import type { StandardHost } from './standard-host';
 
 /** How long a pause in typing comes before the check runs again, as for Scripture's card. */
@@ -184,6 +184,14 @@ export function StandardCheckCard({
 
   const toCheck = items.filter((item) => item.state !== 'used').length;
   const edits = items.flatMap((item) => (item.state === 'changed' && item.edit ? [item.edit] : []));
+  /** Says what the edits of `applied` changed besides the words, which the card doesn't show. */
+  const warnOf = (applied: StandardRowItem[]) => {
+    const warned = applied.flatMap((item) => {
+      const warning = editWarning(item.editNotices);
+      return warning ? [`${standardRowName(item)}: ${warning}`] : [];
+    });
+    if (warned.length > 0) toast.warning(warned.join('\n'), { className: 'whitespace-pre-line' });
+  };
   const manageHref = languageCode
     ? `/standard-translations?lang=${encodeURIComponent(languageCode)}`
     : '/standard-translations';
@@ -220,7 +228,9 @@ export function StandardCheckCard({
                   key={`${item.entry.id}:${item.source.from}`}
                   item={item}
                   onReveal={item.range && (host.view || host.requestEditor) ? () => reveal(item) : undefined}
-                  onUse={host.editable && change ? () => edit([change]) : undefined}
+                  onUse={
+                    host.editable && change ? () => edit([change], (applied) => applied && warnOf([item])) : undefined
+                  }
                 />
               );
             })}
@@ -234,7 +244,9 @@ export function StandardCheckCard({
                 onClick={() => {
                   // One transaction for them all, so one undo takes them all back.
                   edit(edits, (applied) => {
-                    if (applied) toast.success(`Applied ${applied} standard ${applied === 1 ? 'text' : 'texts'}`);
+                    if (!applied) return;
+                    toast.success(`Applied ${applied} standard ${applied === 1 ? 'text' : 'texts'}`);
+                    warnOf(items.filter((item) => item.state === 'changed' && item.edit));
                   });
                 }}
               >

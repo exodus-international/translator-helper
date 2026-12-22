@@ -5,6 +5,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { Toaster } from 'sonner';
 import { sourceKeyOf } from '@/domain/standard-translation/match-form';
 import type { StandardState } from '@/domain/standard-translation/standard-translation.check';
 import { EditorProvider, useEditorStore } from '@/lib/stores/editor-provider';
@@ -57,6 +58,7 @@ function item(
     diff: null,
     changedWords: state === 'changed' ? 1 : 0,
     edit: insert ? { from, to: from + text.length, insert, expected: text } : null,
+    editNotices: [],
   };
 }
 
@@ -352,4 +354,14 @@ test('the panel checks the translation again only after a pause in typing', asyn
   // Typing doesn't wait on a check of the whole document.
   assert.match(state().textContent ?? '', /Missing/);
   await waitFor(() => assert.match(state().textContent ?? '', /Used/), { timeout: 2_000 });
+});
+
+test('writing in a standard text on another number of lines says so', async () => {
+  const changed = item('changed', { name: 'Glory Be', lines: [5, 5], text: 'Slava Ocu.', insert: 'Slava Ocu\ni Sinu.' });
+  render(<Toaster />);
+  renderCard({ items: [{ ...changed, editNotices: ['lines-differ'] }] });
+
+  await userEvent.click(screen.getByRole('button', { name: 'Use' }));
+
+  await screen.findByText(/^Glory Be: With the standard text, the number of lines changes/);
 });

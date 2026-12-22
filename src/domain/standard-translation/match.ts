@@ -8,7 +8,7 @@
  * Pure and free of server imports: AI translation and the editor share it.
  */
 
-import { toMatchForm } from './match-form';
+import { BREAK_TAG, toMatchForm } from './match-form';
 
 export interface MatchableEntry {
   sourceKey: string;
@@ -42,11 +42,15 @@ interface Span {
 /** The raw text, with the comments in it looked up per character. */
 interface Raw {
   text: string;
+  /** Comments and `<br>`s: what can stand around wording without being any. */
   comments: Span[];
   commentOf: Int32Array;
   /** For each position, where its line starts and ends: read once, so a match on a long line doesn't rescan it. */
   lineStart: Int32Array;
   lineEnd: Int32Array;
+  /** The same between two `<br>`s, or a `<br>` and the line's start or end. */
+  phraseStart: Int32Array;
+  phraseEnd: Int32Array;
 }
 
 // Zero-width and format characters read as space, as in the match form: a
@@ -237,6 +241,14 @@ function readRaw(text: string): Raw {
     comments.push({ from: open, to: close + 3 });
     open = text.indexOf('<!--', close + 3);
   }
+  const breaks: Span[] = [];
+  for (const { index, 0: tag } of text.matchAll(BREAK_TAG)) {
+    if (commentOf[index] !== -1) continue;
+    const span = { from: index, to: index + tag.length };
+    commentOf.fill(comments.length, span.from, span.to);
+    comments.push(span);
+    breaks.push(span);
+  }
   const lineStart = new Int32Array(text.length + 1);
   const lineEnd = new Int32Array(text.length + 1);
   for (let start = 0; start <= text.length; ) {
@@ -246,7 +258,14 @@ function readRaw(text: string): Raw {
     lineEnd.fill(end, start, end + 1);
     start = end + 1;
   }
-  return { text, comments, commentOf, lineStart, lineEnd };
+  const phraseStart = lineStart.slice();
+  const phraseEnd = lineEnd.slice();
+  // Each only as far as the next `<br>`, so a line full of them is read once.
+  breaks.forEach(({ from, to }, i) => {
+    phraseStart.fill(to, to, Math.min(breaks[i + 1]?.from ?? text.length, lineEnd[to]) + 1);
+    phraseEnd.fill(from, Math.max(breaks[i - 1]?.to ?? 0, lineStart[from]), from + 1);
+  });
+  return { text, comments, commentOf, lineStart, lineEnd, phraseStart, phraseEnd };
 }
 
 /** The start of the line holding `at`; a position just after a newline is on the next line. */
@@ -365,16 +384,16 @@ function quotedAlone(text: string, from: number, to: number): boolean {
   return closing !== undefined && after < text.length && closing.includes(text[after]);
 }
 
-/** At the start of a line or heading, of a sentence, or after a colon (`Pray:`). */
+/** At the start of a line (`<br>` starts one too) or heading, of a sentence, or after a colon (`Pray:`). */
 function startsAlone(raw: Raw, from: number): boolean {
-  const content = contentStart(raw.text, lineStartOf(raw, from));
+  const content = Math.max(contentStart(raw.text, lineStartOf(raw, from)), raw.phraseStart[from]);
   const i = skipBack(raw, from, content, isOpening);
   return i <= content || raw.text[i - 1] === ':' || endsSentenceAt(raw.text, i - 1);
 }
 
 /** At the end of a line or heading, or of a sentence. */
 function endsAlone(raw: Raw, to: number): boolean {
-  const end = lineEndOf(raw, to);
+  const end = raw.phraseEnd[to];
   return skipForward(raw, to, end, isOpening) >= end || endsSentenceAfter(raw, to);
 }
 

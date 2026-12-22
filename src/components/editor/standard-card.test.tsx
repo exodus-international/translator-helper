@@ -162,6 +162,17 @@ test('Use standard text applies the item’s edit once', async () => {
   assert.deepEqual(calls.use, [item.edit]);
 });
 
+test('a standard text that changes the number of lines says so before it is used', () => {
+  const [item] = buildStandardCheck({
+    source: GLORY_BE_EN,
+    translation: 'Slava Ocu i Sinu i Duhu Svetomu.\nKako je bilo na početku, tako i sada\ni vazda i u vijeke vjekova. Amen.',
+    entries: [gloryBe()],
+  });
+  renderCard({ item });
+
+  screen.getByText(/the number of lines changes/);
+});
+
 test('a translation that can’t be changed gets no Use standard text', () => {
   renderCard({ item: itemOf(gloryBe()), readOnly: true });
 

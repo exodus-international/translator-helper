@@ -185,6 +185,45 @@ test('a draft AI translation filled in on the source’s lines is used', () => {
   }
 });
 
+const PRAYER_EN = ['Our Father, who art in heaven,', 'hallowed be thy name;', 'thy kingdom come,', 'thy will be done.'];
+const PRAYER_CS = ['Otče náš, jenž jsi na nebesích,', 'posvěť se jméno tvé;', 'přijď království tvé,', 'buď vůle tvá.'];
+const pairs = (lines: string[]) => `${lines.slice(0, 2).join(' ')}\n${lines.slice(2).join(' ')}`;
+const PRAYER_LAYOUTS: Array<[name: string, entryBreak: string, source: string]> = [
+  ['4 lines, the entry 4', '\n', PRAYER_EN.join('\n')],
+  ['1 line, the entry 4', '\n', PRAYER_EN.join(' ')],
+  ['4 lines, the entry 1', ' ', PRAYER_EN.join('\n')],
+  ['2 lines, the entry 4', '\n', pairs(PRAYER_EN)],
+  ['1 line with a pause marker inside, the entry 4', '\n', pairs(PRAYER_EN).replace('\n', ' <!-- pause --> ')],
+  ['4 lines ending in <br>, the entry 4', '\n', PRAYER_EN.join('<br>\n')],
+  ['1 line divided by <br>, the entry 4', '\n', PRAYER_EN.join('<br>')],
+  ['1 line divided by <br>, the entry 1', ' ', PRAYER_EN.join('<br>')],
+];
+for (const [name, lineBreak, prayer] of PRAYER_LAYOUTS) {
+  test(`a prayer on ${name}: the AI draft is used, and Apply keeps the line count or says so`, () => {
+    const ourFather = entry(PRAYER_EN.join(lineBreak), PRAYER_CS.join(lineBreak));
+    const entries = [ourFather, entry('Hail Mary', 'Zdrávas Maria')];
+    const source = `${prayer}\n\nHail Mary`;
+    const prepared = prepareStandardTranslations(source, entries, { original: source });
+    const draft = prepared.restore(prepared.content).content;
+    assert.deepEqual(check(source, draft, entries).map((item) => item.state), ['used', 'used']);
+
+    const edited = draft.replace('království', 'kralovství');
+    const [item] = check(source, edited, entries);
+    assert.equal(item.state, 'changed');
+    const applied = applyToText(edited, [item.edit!]).text;
+    assert.deepEqual(check(source, applied, entries).map((again) => again.state), ['used', 'used']);
+    if (applied.split('\n').length !== edited.split('\n').length) assert.ok(item.editNotices.includes('lines-differ'));
+  });
+}
+
+test('Apply says when it changes the number of lines', () => {
+  const ourFather = entry(PRAYER_EN.join('\n'), PRAYER_CS.join('\n'));
+  const [item] = check(PRAYER_EN.join('\n'), `${pairs(PRAYER_CS).replace('království', 'kralovství')}`, [ourFather]);
+
+  assert.equal(item.edit?.insert, PRAYER_CS.join('\n'));
+  assert.deepEqual(item.editNotices, ['lines-differ']);
+});
+
 // ─── Missing ──────────────────────────────────────────────
 
 test('lines with other text are missing', () => {
