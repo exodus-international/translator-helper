@@ -31,6 +31,13 @@ interface Span {
 }
 
 interface Line {
+  /** The raw line, without its newline. */
+  start: number;
+  end: number;
+  /** Where a list marker or heading would start, after indentation and blockquote markers. */
+  marker: number;
+  /** Where the prefix ends. */
+  body: number;
   /** The wording, between the prefix and what trails it; empty for a comment-only line. */
   from: number;
   to: number;
@@ -62,6 +69,8 @@ const LIST = /^(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)/;
 const NUMBER = /^\d{1,9}[.)](?=[ \t])/;
 const HEADING = /^#{1,6}(?:[ \t]+|$)/;
 const DELIMITER_RUN = /\*+|_+/g;
+/** `<br>`, a hard break wherever it stands: at a line's end, on a line of its own, or between two phrases on one line. */
+export const BREAK_TAG = /<br[ \t]*\/?>/gi;
 
 const isBlank = (char: string | undefined) => char === undefined || BLANK.test(char);
 const isWord = (char: string | undefined) => char !== undefined && WORD.test(char);
@@ -153,7 +162,13 @@ function readLayout(raw: string, { translationOf }: LayoutOptions = {}): { lines
     open = raw.indexOf('<!--', span.to);
   }
   const commentAt = (i: number): Span | undefined => comments[commentOf[i]];
-  const isFiller = (i: number) => isBlank(raw[i]) || commentOf[i] !== -1;
+  const inBreakTag = new Uint8Array(raw.length);
+  for (const { index, 0: tag } of raw.matchAll(BREAK_TAG)) {
+    if (commentOf[index] !== -1) continue;
+    inBreakTag.fill(1, index, index + tag.length);
+    cuts.push({ from: index, to: index + tag.length, part: 'hard-break' });
+  }
+  const isFiller = (i: number) => isBlank(raw[i]) || commentOf[i] !== -1 || inBreakTag[i] === 1;
 
   const texts = raw.split('\n');
   const lines: Line[] = [];
@@ -164,12 +179,13 @@ function readLayout(raw: string, { translationOf }: LayoutOptions = {}): { lines
     start = end + 1;
     const inComment = commentAt(lineStart);
     if (!inComment && BLANK_ONLY.test(text)) {
-      lines.push({ from: lineStart, to: lineStart, blank: true, number: null });
+      lines.push({ start: lineStart, end, marker: end, body: end, from: end, to: end, blank: true, number: null });
       continue;
     }
 
     let number: string | null = null;
     let pos = inComment ? Math.min(inComment.to, end) : lineStart;
+    let marker = lineStart;
     const eat = (pattern: RegExp, part: LayoutPart) => {
       const match = pattern.exec(raw.slice(pos, end));
       if (!match) return false;
@@ -180,14 +196,17 @@ function readLayout(raw: string, { translationOf }: LayoutOptions = {}): { lines
     if (!inComment) {
       eat(INDENT, 'indentation');
       eat(QUOTE, 'blockquote');
+      marker = pos;
       number = NUMBER.exec(raw.slice(pos, end))?.[0] ?? null;
       const isWording = number !== null && listNumbers !== null && listNumbers[written] !== number;
       if (!isWording && !eat(LIST, 'list')) eat(HEADING, 'heading');
       if (BLANK_ONLY.test(raw.slice(pos, end))) {
-        lines.push({ from: pos, to: pos, blank: true, number: null });
+        lines.push({ start: lineStart, end, marker, body: pos, from: pos, to: pos, blank: true, number: null });
         continue;
       }
     }
+    // The rest of a comment from the line above is no prefix.
+    const body = inComment ? lineStart : pos;
 
     let to = end;
     // A hard break only breaks a line that something follows.
@@ -205,7 +224,7 @@ function readLayout(raw: string, { translationOf }: LayoutOptions = {}): { lines
     while (to > pos && isFiller(to - 1)) to--;
     let from = pos;
     while (from < to && isFiller(from)) from++;
-    lines.push({ from, to, blank: false, number });
+    lines.push({ start: lineStart, end, marker, body, from, to, blank: false, number });
     written++;
   }
 
@@ -230,9 +249,13 @@ function readLayout(raw: string, { translationOf }: LayoutOptions = {}): { lines
 const numbersIn = (raw: string): (string | null)[] =>
   readLayout(raw).lines.flatMap((line) => (line.blank ? [] : [line.number]));
 
+const DROPPED = 1;
+/** Dropped, but a line ends there, so the words on its two sides stay apart. */
+const BREAK = 2;
+
 function droppedBy(length: number, cuts: Cut[]): Uint8Array {
   const dropped = new Uint8Array(length);
-  for (const cut of cuts) dropped.fill(1, cut.from, cut.to);
+  for (const cut of cuts) dropped.fill(cut.part === 'hard-break' ? BREAK : DROPPED, cut.from, cut.to);
   return dropped;
 }
 
@@ -248,7 +271,7 @@ const FOLD = new Map<string, string>([
 
 /**
  * The text as matching sees it, with a map back to the raw text: Markdown
- * emphasis, line prefixes, comments and hard-break backslashes dropped;
+ * emphasis, line prefixes, comments and hard breaks (`\\`, `<br>`) dropped;
  * quotes and dashes unified; whitespace collapsed to one space and trimmed;
  * lower case.
  *
@@ -272,11 +295,11 @@ export function toMatchForm(raw: string): { key: string; map: number[] } {
     const char = String.fromCodePoint(raw.codePointAt(i)!);
     const next = i + char.length;
     // Layout between words is no space: "Glory<!-- -->be" is one word.
-    if (dropped[i]) {
+    if (dropped[i] === DROPPED) {
       i = next;
       continue;
     }
-    if (isBlank(char)) {
+    if (dropped[i] === BREAK || isBlank(char)) {
       if (key && space < 0) space = i;
     } else {
       if (space >= 0) {
@@ -320,7 +343,16 @@ export function stripLayout(raw: string, options?: LayoutOptions): { text: strin
     }
     if (line.from >= line.to) continue;
     let text = '';
+    let broken = false;
     for (let i = line.from; i < line.to; i++) {
+      // `<br>` between two phrases breaks the line there, spaces around it dropped.
+      if (dropped[i] === BREAK) {
+        if (!broken) text = `${text.trimEnd()}\n`;
+        broken = true;
+        continue;
+      }
+      if (broken && (dropped[i] || isBlank(raw[i]))) continue;
+      broken = false;
       // A comment between words leaves one space, not two.
       if (dropped[i] || (raw[i] === ' ' && dropped[i - 1] && text.endsWith(' '))) continue;
       text += raw[i];
@@ -333,4 +365,76 @@ export function stripLayout(raw: string, options?: LayoutOptions): { text: strin
     text: out.join('\n'),
     removed: LAYOUT_PARTS.filter((part) => cuts.some((cut) => cut.part === part)),
   };
+}
+
+// ─── Reading each line's layout ───────────────────────────
+
+/**
+ * One raw line, cut where its layout meets its wording, so an entry's wording
+ * can take the wording's place (`layout.ts`). The fields, in this order, make
+ * up the raw line.
+ */
+export interface LineLayout {
+  /** Nothing after the prefix: a stanza break. */
+  blank: boolean;
+  /** Indentation and blockquote markers. */
+  prefix: string;
+  /** A list marker or heading, with the space after it. */
+  marker: string;
+  /** Spaces and comments between the prefix and the wording. */
+  lead: string;
+  /**
+   * Emphasis around the whole line, or opening on the first line of the
+   * paragraph it wraps; `close` ends it, on the paragraph's last line.
+   */
+  open: string;
+  /** The wording, formatting inside it included; empty on a line that holds only a comment. */
+  text: string;
+  close: string;
+  /** Everything after: spaces, comments, a hard break. */
+  tail: string;
+}
+
+/** Each line of `raw`, cut into its layout and its wording as `toMatchForm` and `stripLayout` read them. */
+export function readLines(raw: string): LineLayout[] {
+  const { lines, cuts } = readLayout(raw);
+  // Wrappers are the only emphasis cuts: pairs at the ends of a line or paragraph.
+  const opens = new Map<number, number>();
+  const closes = new Map<number, number>();
+  for (const cut of cuts) {
+    if (cut.part !== 'emphasis') continue;
+    opens.set(cut.from, cut.to);
+    closes.set(cut.to, cut.from);
+  }
+
+  return lines.map((line): LineLayout => {
+    // Nested wrappers ("**_Amen._**") are a cut each, end to end.
+    let close = line.to;
+    for (let at = closes.get(close); at !== undefined && at >= line.from; at = closes.get(close)) close = at;
+    let open = line.from;
+    for (let at = opens.get(open); at !== undefined && at <= close; at = opens.get(open)) open = at;
+    return {
+      blank: line.blank,
+      prefix: raw.slice(line.start, line.marker),
+      marker: raw.slice(line.marker, line.body),
+      lead: raw.slice(line.body, line.from),
+      open: raw.slice(line.from, open),
+      text: raw.slice(open, close),
+      close: raw.slice(close, line.to),
+      tail: raw.slice(line.to, line.end),
+    };
+  });
+}
+
+/**
+ * The emphasis inside wording, as the length of each delimiter run in order:
+ * "Pray, **Mother of God**, *now*" gives [2, 2, 1, 1]. `*` and `_` count
+ * alike: either spelling is the same formatting.
+ */
+export function emphasisOf(text: string): number[] {
+  const runs: number[] = [];
+  for (const run of text.matchAll(DELIMITER_RUN)) {
+    if (isDelimiter(text, run.index, run.index + run[0].length)) runs.push(run[0].length);
+  }
+  return runs;
 }

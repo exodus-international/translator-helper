@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sourceKeyOf, stripLayout, toMatchForm, type LayoutPart } from './match-form';
+import { readLines, sourceKeyOf, stripLayout, toMatchForm, type LayoutPart, type LineLayout } from './match-form';
 
 const keyOf = (raw: string) => toMatchForm(raw).key;
 
@@ -219,6 +219,50 @@ test('text with no layout comes back unchanged', () => {
   assert.deepEqual(stripLayout(raw), { text: raw, removed: [] });
 });
 
+// ─── readLines ────────────────────────────────────────────
+
+const LINE: LineLayout = { blank: false, prefix: '', marker: '', lead: '', open: '', text: '', close: '', tail: '' };
+
+test('readLines cuts the Glory Be into blockquote, italics around each line, wording and pause marker', () => {
+  assert.deepEqual(readLines(GLORY_BE), [
+    {
+      ...LINE,
+      prefix: '> ',
+      open: '*',
+      text: 'Glory be to the Father, and to the Son, and to the Holy Spirit,',
+      close: '*',
+    },
+    {
+      ...LINE,
+      prefix: '> ',
+      open: '*',
+      text: 'as it was in the beginning, is now, and ever shall be, world without end. Amen.',
+      close: '*',
+      tail: ' <!-- pause-duration="10s" -->',
+    },
+  ]);
+});
+
+test('readLines opens italics around a paragraph on its first line and closes them on its last', () => {
+  assert.deepEqual(readLines('*Let us remember  \nthat we are in His presence.* <!-- pause -->'), [
+    { ...LINE, open: '*', text: 'Let us remember', tail: '  ' },
+    { ...LINE, text: 'that we are in His presence.', close: '*', tail: ' <!-- pause -->' },
+  ]);
+});
+
+test('readLines reads a list marker, a blank quoted line and a comment-only line', () => {
+  assert.deepEqual(readLines('> 1. Our Father,\n>\n>    hallowed be thy name.\n> <!-- pause -->'), [
+    { ...LINE, prefix: '> ', marker: '1. ', text: 'Our Father,' },
+    { ...LINE, blank: true, prefix: '>' },
+    { ...LINE, prefix: '>    ', text: 'hallowed be thy name.' },
+    { ...LINE, prefix: '> ', tail: '<!-- pause -->' },
+  ]);
+});
+
+test('readLines reads nested wrappers as one opening and one closing', () => {
+  assert.deepEqual(readLines('**_Amen._**'), [{ ...LINE, open: '**_', text: 'Amen.', close: '_**' }]);
+});
+
 // A quadratic scan took seconds on these (a regex backtracking over a long
 // run of spaces, a lazy comment regex rescanning from every `<!--`). Linear
 // work takes milliseconds, so the budget is far above it and far below that.
@@ -271,3 +315,27 @@ for (const [source, translation, text] of LISTS) {
     assert.ok(stripped.removed.includes('list'));
   });
 }
+
+// ─── <br> ─────────────────────────────────────────────────
+
+const PHRASES = ['Our Father, who art in heaven,', 'hallowed be thy name;', 'thy kingdom come.'];
+const WITH_BREAK_TAGS: [where: string, text: string][] = [
+  ['at the ends of lines', PHRASES.join('<br>\n')],
+  ['before a pause marker', PHRASES.join('<br> <!-- pause -->\n')],
+  ['between phrases on one line', PHRASES.join('<br/>')],
+  ['between phrases, with spaces', PHRASES.join(' <BR /> ')],
+  ['on lines of their own', PHRASES.join('\n<br />\n')],
+  ['in an italic blockquote', `> *${PHRASES.join('<br>\n> ')}*`],
+];
+for (const [where, text] of WITH_BREAK_TAGS) {
+  test(`<br> ${where} is a line break, not wording`, () => {
+    assert.equal(sourceKeyOf(text), sourceKeyOf(PHRASES.join('\n')));
+    const { text: stripped, removed } = stripLayout(text);
+    assert.equal(stripped, PHRASES.join('\n'));
+    assert.ok(removed.includes('hard-break'));
+  });
+}
+
+test('a <br> inside a comment is part of the comment', () => {
+  assert.deepEqual(stripLayout('Amen. <!-- a <br> b -->'), { text: 'Amen.', removed: ['comment'] });
+});

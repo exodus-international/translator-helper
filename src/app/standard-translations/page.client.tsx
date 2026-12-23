@@ -38,7 +38,7 @@ import type { ScopeSelection } from '@/domain/standard-translation/standard-tran
 import { formatExactDateTime, formatLastActive } from '@/lib/format';
 import { isRefusal, type Refusal } from '@/lib/action-refusal';
 import { buildListSearchParams, DEFAULT_PAGE_SIZE } from '@/lib/list-params';
-import { entryLabel } from './entry-label';
+import { entryLabel } from '@/domain/standard-translation/entry-label';
 import { MoveToGeneralDialog, type PendingMove } from './move-to-general-dialog';
 import { scopeParam } from './scope';
 import { ScopeFilter } from './scope-filter';
