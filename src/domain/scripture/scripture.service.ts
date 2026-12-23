@@ -6,15 +6,14 @@ import {
   formatInlineQuote,
   formatReading,
   normalizeCitation,
-  READING_HEADING,
-  readingAfter,
   similarity,
   untaggedReading,
   type Reading,
 } from './citations';
 import { choosePassage, scoreAgainst, type Choice } from './numbering';
+import { findReadings, isWholeQuote, MIN_SAME_PASSAGE, MIN_SIMILARITY } from './passages';
 
-export { similarity, type Reading };
+export { similarity };
 
 /**
  * Scripture is never translated by the AI. Before the source goes to the model,
@@ -39,25 +38,11 @@ export { similarity, type Reading };
 const LOG_PREFIX = '[Scripture]';
 const MAX_REFS = 200;
 const MAX_HINT_CHARS = 2_000;
-// How close the English reading is to the RSV-CE text of its citation. Below
-// MIN_SIMILARITY it is shortened or another translation: the full passage goes in,
-// with a notice. Below MIN_SAME_PASSAGE it is likely another passage altogether --
-// a lectionary psalm numbered differently -- and is left to the model.
-export const MIN_SIMILARITY = 0.9;
-const MIN_SAME_PASSAGE = 0.6;
-// A quotation is the whole passage when it has this share of the passage's words.
-const MIN_WHOLE_QUOTE = 0.95;
 
 // Citations are found as the editor's Scripture check finds them (see
 // ./citations), so the draft and the check agree on what a document cites.
 // "Day 9" and "At 5:30" may be candidates; the Bible says unknown_book and
 // they are left alone, without a notice.
-
-/** The whole text is one citation: a citation line before a reading. */
-function isCitation(text: string): boolean {
-  const [only, ...rest] = findCitations(text);
-  return !!only && rest.length === 0 && only.from === 0 && only.to === text.length;
-}
 
 /** Replaces each citation in the text with what `replace` returns for it. */
 function replaceCitations(text: string, replace: (citation: string, raw: string) => string): string {
@@ -70,34 +55,12 @@ function replaceCitations(text: string, replace: (citation: string, raw: string)
   return out + text.slice(at);
 }
 
-const CITATION_LINE = /^<span\b[^>]*>\s*(.+?)\s*<\/span>$/;
 const FRONTMATTER = /^(﻿?---[ \t]*\r?\n)([\s\S]*?)(\r?\n---)/;
 const VERSE_TAG_LINE = /^verse_tag:[ \t]*(.*)$/m;
 const PLACEHOLDER = /\{\{bible:\d+\}\}/;
 const PLACEHOLDERS = new RegExp(PLACEHOLDER.source, 'g');
 
 const placeholder = (n: number) => `{{bible:${n}}}`;
-
-// ─── Finding Scripture in the source ──────────────────────
-
-/** The readings in a document body, given its `verse_tag`. */
-export function findReadings(body: string, verseTag: string | null): Reading[] {
-  const lines = body.split('\n');
-  const readings: Reading[] = [];
-  const headings = lines.flatMap((line, i) => (READING_HEADING.test(line) ? [i] : []));
-  // A verse_tag says which reading it is only when there is exactly one.
-  if (verseTag && headings.length === 1) {
-    const reading = readingAfter(lines, verseTag, headings[0]);
-    if (reading) readings.push(reading);
-  }
-  lines.forEach((line, i) => {
-    const citation = line.trim().match(CITATION_LINE)?.[1];
-    if (!citation || !isCitation(citation)) return;
-    const reading = readingAfter(lines, normalizeCitation(citation), i);
-    if (reading) readings.push(reading);
-  });
-  return readings;
-}
 
 // ─── The Bible ────────────────────────────────────────────
 
@@ -311,9 +274,7 @@ export async function prepareScripture(
     if (!isResolved(result) || !result.source?.text) continue;
     if (quote?.kind !== 'quote' || quotes.some((q) => quote.from < q.to && q.from < quote.to)) continue;
     const likeness = similarity(quote.plain, result.source.text);
-    // Similar is not enough: a quotation that drops a clause still scores high,
-    // and filling it would add words the source left out.
-    if (likeness >= MIN_SIMILARITY && coverage(result.source.text, quote.plain) >= MIN_WHOLE_QUOTE) {
+    if (isWholeQuote(quote.plain, result.source.text)) {
       const text = formatInlineQuote(result.verses.map((v) => v.text));
       quotes.push({ from: quote.from, to: quote.to, key: fill(text, `the quotation of ${result.rendered}`) });
     } else if (likeness >= MIN_SAME_PASSAGE || coverage(quote.plain, result.source.text) >= MIN_SIMILARITY) {

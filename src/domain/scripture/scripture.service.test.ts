@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { findCitations } from './citations';
+import { findReadings } from './passages';
 import {
   applyVerseTag,
-  findReadings,
   prepareScripture,
   similarity,
   type PassageLookup,

@@ -20,6 +20,7 @@ import {
   deleteStandardTranslation,
   getMoveConflict,
   getStandardTranslationById,
+  listEditorEntries,
   listEntriesForTranslation,
   listStandardTranslations,
   moveStandardTranslationToGeneral,
@@ -572,6 +573,38 @@ describe('listEntriesForTranslation', () => {
       assert.deepEqual(await listEntriesForTranslation(d.language.id, null), []);
     } finally {
       await other.cleanup();
+      await d.cleanup();
+    }
+  });
+});
+
+describe('listEditorEntries', () => {
+  it("gives the editor the document's entries with their keys, and its project", async () => {
+    const d = await dictionary();
+    try {
+      await d.add({ sourceText: 'Glory Be' });
+      await d.add({ sourceText: 'Amen', sourceProjectId: d.alpha.id });
+      await d.add({ sourceText: 'Our Father', sourceProjectId: d.beta.id });
+
+      const { entries, projects } = await listEditorEntries(d.language.id, d.alpha.id);
+
+      assert.deepEqual(entries.map((e) => [e.sourceText, e.sourceKey]).sort(), [
+        ['Amen', sourceKeyOf('Amen')],
+        ['Glory Be', sourceKeyOf('Glory Be')],
+      ]);
+      assert.equal(entries.find((e) => e.sourceText === 'Amen')?.sourceProject?.name, d.alpha.name);
+      assert.deepEqual(projects, [{ id: d.alpha.id, name: d.alpha.name }]);
+    } finally {
+      await d.cleanup();
+    }
+  });
+
+  it('gives a completed project to its own documents, so its entries can still be edited', async () => {
+    const d = await dictionary();
+    try {
+      const { projects } = await listEditorEntries(d.language.id, d.done.id);
+      assert.deepEqual(projects, [{ id: d.done.id, name: d.done.name }]);
+    } finally {
       await d.cleanup();
     }
   });

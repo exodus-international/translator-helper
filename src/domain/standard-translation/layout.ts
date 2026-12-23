@@ -7,7 +7,7 @@
  * Pure and free of server imports: the editor and AI translation share it.
  */
 
-import { BREAK_TAG, emphasisOf, readLines, type LineLayout } from './match-form';
+import { BREAK_TAG, emphasisOf, readLines, type LayoutOptions, type LineLayout } from './match-form';
 
 /**
  * What to check after a render, each worth a warning:
@@ -52,8 +52,12 @@ function shapeOf(blanks: boolean[]): string {
  * `<br>`s inside a line divide it into the lines a reader sees: when the entry
  * has as many, each takes its place between them, on the same line.
  */
-export function renderInLayout(occurrence: string, target: string): { text: string; notices: LayoutNotice[] } {
-  const lines = readLines(occurrence);
+export function renderInLayout(
+  occurrence: string,
+  target: string,
+  options?: LayoutOptions,
+): { text: string; notices: LayoutNotice[] } {
+  const lines = readLines(occurrence, options);
   const targetLines = target.split('\n');
   const wording = lines.filter(isWording);
   if (wording.length === 0) return { text: target, notices: [] };

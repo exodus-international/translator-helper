@@ -70,6 +70,36 @@ export async function listEntriesForTranslation(
   });
 }
 
+const editorSelect = {
+  ...rowSelect,
+  sourceKey: true,
+  sourceProjectId: true,
+} satisfies Prisma.StandardTranslationSelect;
+
+/** An entry as the translation editor shows it: matched, and named in its cards with who changed it last. */
+export type StandardTranslationEditorEntry = Prisma.StandardTranslationGetPayload<{ select: typeof editorSelect }>;
+
+/**
+ * What the translation editor needs for a document: the entries it can use
+ * (the language's general ones and its project's, as AI translation reads
+ * them) and its project, for the dialog's scope. The project is there when
+ * completed too: its entries can still be edited from its documents.
+ */
+export async function listEditorEntries(languageId: string, sourceProjectId: string | null) {
+  const [entries, projects] = await Promise.all([
+    prisma.standardTranslation.findMany({
+      where: { languageId, OR: [{ sourceProjectId: null }, ...(sourceProjectId ? [{ sourceProjectId }] : [])] },
+      select: editorSelect,
+      orderBy: { id: 'asc' },
+    }),
+    prisma.sourceProject.findMany({
+      where: { id: { in: sourceProjectId ? [sourceProjectId] : [] }, translationProjects: { some: { languageId } } },
+      select: { id: true, name: true },
+    }),
+  ]);
+  return { entries, projects };
+}
+
 /** A project of the language, as the Scope filter lists it. */
 interface ScopeProject {
   id: string;
