@@ -8,7 +8,6 @@ import { withStatusChangeFeedback } from '@/components/status-change-feedback';
 import { updateDocumentVersionStatusAction } from '@/domain/document-version/document-version.actions';
 import { VALID_TRANSITIONS } from '@/domain/document-version/document-version.transitions';
 import { useStatusTransitionPending, useStatusTransitionStore } from '@/lib/stores/status-transition';
-import { SessionUser } from '@/lib/session';
 import { isRefusal } from '@/lib/action-refusal';
 import { cn } from '@/lib/utils';
 import { DocumentStatus } from '@/generated/prisma/enums';
@@ -24,7 +23,6 @@ const DEPLOY_DENIED = 'Only this language\u2019s manager or an administrator can
 interface StatusDropdownProps {
   currentStatus: DocumentStatus | null;
   versionId: string;
-  user: SessionUser;
   /**
    * Resolved on the server against this version's language: an administrator,
    * or that language's manager. The client cannot answer it from the session
@@ -51,7 +49,6 @@ interface StatusDropdownProps {
 export function StatusDropdown({
   currentStatus,
   versionId,
-  user,
   canDeploy,
   canChangeStatus = true,
   documentId,
@@ -194,8 +191,8 @@ export function StatusDropdown({
     }
   };
 
-  const translatorCannotChangeDeployedDocumentStatus =
-    user.role === 'USER' && displayedStatus === DocumentStatus.DEPLOYED;
+  // Leaving DEPLOYED takes the same permission as deploying.
+  const cannotLeaveDeployed = displayedStatus === DocumentStatus.DEPLOYED && !canDeploy;
 
   const triggerButton = (
     <Button
@@ -205,7 +202,7 @@ export function StatusDropdown({
       // does, and carrying the status inside that name, gives screen readers
       // "Document status: Texts in Review" instead of a bare badge.
       aria-label={`Document status: ${currentStatusConfig.name}`}
-      disabled={disabled || loading || !canChangeStatus || translatorCannotChangeDeployedDocumentStatus}
+      disabled={disabled || loading || !canChangeStatus || cannotLeaveDeployed}
       className={cn(
         'h-auto max-w-[9.5rem] py-1.5 px-3 sm:max-w-none max-md:min-h-11',
         currentStatusConfig.color.badgeClass,
@@ -253,7 +250,6 @@ export function StatusDropdown({
             const isDisabled =
               isCurrentStatus ||
               loading ||
-              (user.role === 'USER' && status === DocumentStatus.DEPLOYED) ||
               isBlockedByOpenSuggestions;
 
             return (
