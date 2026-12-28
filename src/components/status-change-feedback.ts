@@ -1,7 +1,6 @@
 import { DocumentStatus } from '@/generated/prisma/enums';
 import type { updateDocumentVersionStatusAction } from '@/domain/document-version/document-version.actions';
-import type { StatusChangeRefusal } from '@/domain/document-version/document-version.status-change';
-import { isRefusal } from '@/lib/action-refusal';
+import { isRefusal, type Refusal } from '@/lib/action-refusal';
 import { capture, type AnalyticsEvent, type AnalyticsProperties } from '@/lib/analytics';
 import { toast } from 'sonner';
 
@@ -16,7 +15,7 @@ import { toast } from 'sonner';
 type StatusChangeResponse = Awaited<ReturnType<typeof updateDocumentVersionStatusAction>>;
 
 /** A move the server made. */
-export type StatusChangeOutcome = Exclude<StatusChangeResponse, StatusChangeRefusal>;
+export type StatusChangeOutcome = Exclude<StatusChangeResponse, Refusal>;
 
 /** Where the move was made from, for analytics. */
 export type StatusChangeVia = 'dropdown' | 'kanban_dnd';
@@ -38,7 +37,8 @@ const defaultDeps: StatusChangeFeedbackDeps = {
  * Wraps one status change: a loading toast while a deploy is out, then the
  * GitHub and audio results as toasts and the analytics events for the move.
  *
- * When the server refuses the move, usually because the page is stale, the
+ * When the server refuses the move, because the page is stale or the person may
+ * not make it, the
  * refusal is shown as an error toast and returned, and no analytics is sent.
  * The caller reloads what it shows.
  *

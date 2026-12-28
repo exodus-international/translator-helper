@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ProjectRole, Role } from '@/generated/prisma/enums';
-import { createAuthorize } from '@/lib/authorize';
+import { RefusedError } from '@/lib/action-refusal';
+import { createAuthorize, NOT_ON_TEAM } from '@/lib/authorize';
 import type { SessionUser } from '@/lib/session';
 import { createEntryPermissions } from './standard-translation.permissions';
 
@@ -46,7 +47,7 @@ describe('authorizeEntry', () => {
 
   it("refuses a member of another language, asking about the entry's language", async () => {
     const { authorizeEntry, asked } = setup(member, { [SLOVAK]: ProjectRole.PROJECT_MANAGER });
-    await assert.rejects(authorizeEntry(czechEntry.id), /Forbidden/);
+    await assert.rejects(authorizeEntry(czechEntry.id), new RefusedError(NOT_ON_TEAM));
     assert.deepEqual(asked, [{ language: CZECH, role: 'member' }]);
   });
 

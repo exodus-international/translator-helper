@@ -471,6 +471,7 @@ export default function ProjectKanbanBoard({
             await loadDocuments();
           } catch (error) {
             console.error('Error updating document status:', error);
+            toast.error(actionErrorMessage(error, 'Failed to update status'));
             await loadDocuments();
           }
         }
