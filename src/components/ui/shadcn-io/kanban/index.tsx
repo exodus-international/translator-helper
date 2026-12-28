@@ -3,21 +3,21 @@
 import { Card } from '@/components/ui/card';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
-import type { Announcements, DndContextProps, DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
+import type { Announcements, CollisionDetection, DndContextProps, DragEndEvent, DragStartEvent } from '@dnd-kit/core';
 import {
-  closestCenter,
   DndContext,
   DragOverlay,
   KeyboardSensor,
   MouseSensor,
+  pointerWithin,
+  rectIntersection,
   TouchSensor,
+  useDraggable,
   useDroppable,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { arrayMove, SortableContext, useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { createContext, type HTMLAttributes, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, type HTMLAttributes, type MouseEvent, type ReactNode, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
 import tunnel from 'tunnel-rat';
 
@@ -51,11 +51,13 @@ const KanbanContext = createContext<KanbanContextProps>({
 
 type KanbanBoardProps = {
   id: string;
+  /** The column's name, for people who cannot see it. */
+  label: string;
   children: ReactNode;
   className?: string;
 };
 
-export const KanbanBoard = ({ id, children, className }: KanbanBoardProps) => {
+export const KanbanBoard = ({ id, label, children, className }: KanbanBoardProps) => {
   const { isOver, setNodeRef } = useDroppable({
     id,
   });
@@ -68,6 +70,8 @@ export const KanbanBoard = ({ id, children, className }: KanbanBoardProps) => {
         className,
       )}
       ref={setNodeRef}
+      role="group"
+      aria-label={label}
     >
       {children}
     </div>
@@ -77,140 +81,45 @@ export const KanbanBoard = ({ id, children, className }: KanbanBoardProps) => {
 type KanbanCardProps<T extends KanbanItemProps = KanbanItemProps> = T & {
   children?: ReactNode;
   className?: string;
-  onClick?: (e: React.MouseEvent) => void;
 };
+
+const CONTROLS = 'button, input, select, textarea, [role="button"]';
 
 export const KanbanCard = <T extends KanbanItemProps = KanbanItemProps>({
   id,
   name,
   children,
   className,
-  onClick,
 }: KanbanCardProps<T>) => {
-  const { attributes, listeners, setNodeRef, transition, transform, isDragging } = useSortable({
-    id,
-  });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({ id });
   const { activeCardId } = useContext(KanbanContext) as KanbanContextProps;
-  const mouseDownPos = useRef<{ x: number; y: number } | null>(null);
-  const hasDragged = useRef(false);
-  const isClicking = useRef(false);
 
-  // Reset clicking state when dragging starts
-  useEffect(() => {
-    if (isDragging) {
-      isClicking.current = false;
-      hasDragged.current = true;
-    }
-  }, [isDragging]);
-
-  const style = {
-    transition,
-    transform: CSS.Transform.toString(transform),
-  };
-
-  // Create modified listeners that ignore clicks on interactive elements
-  const modifiedListeners = listeners
-    ? {
-        ...listeners,
-        onPointerDown: (e: React.PointerEvent) => {
-          // Check if the click target is an interactive element
-          const target = e.target as HTMLElement;
-          const isInteractive =
-            target.closest('a, button, input, select, textarea, [role="button"], [role="link"]') !== null;
-
-          // Only start drag if not clicking on an interactive element
-          // If interactive, stop the event from propagating
-          if (isInteractive) {
-            e.stopPropagation();
-            return;
-          }
-
-          // Track mouse position for click detection
-          mouseDownPos.current = { x: e.clientX, y: e.clientY };
-          hasDragged.current = false;
-          isClicking.current = true;
-
-          // Otherwise, call the original handler if it exists
-          const originalHandler = (listeners as any).onPointerDown || (listeners as any).onMouseDown;
-          if (originalHandler) {
-            originalHandler(e);
-          }
-        },
-        onMouseDown: (e: React.MouseEvent) => {
-          // Check if the click target is an interactive element
-          const target = e.target as HTMLElement;
-          const isInteractive =
-            target.closest('a, button, input, select, textarea, [role="button"], [role="link"]') !== null;
-
-          // Only start drag if not clicking on an interactive element
-          if (isInteractive) {
-            e.stopPropagation();
-            return;
-          }
-
-          // Track mouse position for click detection
-          mouseDownPos.current = { x: e.clientX, y: e.clientY };
-          hasDragged.current = false;
-          isClicking.current = true;
-
-          // Otherwise, call the original handler if it exists
-          const originalHandler = (listeners as any).onMouseDown;
-          if (originalHandler) {
-            originalHandler(e);
-          }
-        },
-      }
-    : listeners;
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (mouseDownPos.current && isClicking.current) {
-      const distance = Math.sqrt(
-        Math.pow(e.clientX - mouseDownPos.current.x, 2) + Math.pow(e.clientY - mouseDownPos.current.y, 2),
-      );
-      // If moved more than 8px, consider it a drag (matches MouseSensor activationConstraint)
-      if (distance > 8) {
-        hasDragged.current = true;
-        isClicking.current = false;
-      }
-    }
-  };
-
-  const handleClick = (e: React.MouseEvent) => {
-    // Don't trigger onClick if we dragged, are currently dragging, or if clicking on an interactive element
-    const target = e.target as HTMLElement;
-    const isInteractive = target.closest('a, button, input, select, textarea, [role="button"], [role="link"]') !== null;
-
-    if (hasDragged.current || isDragging || isInteractive || !isClicking.current) {
-      isClicking.current = false;
-      return;
-    }
-
-    onClick?.(e);
-    isClicking.current = false;
-  };
-
-  const handleMouseUp = () => {
-    // Reset tracking
-    mouseDownPos.current = null;
-    hasDragged.current = false;
-    isClicking.current = false;
+  // A control inside the card keeps its own press. The card has role="button"
+  // too, so finding the card itself does not count. A link does not either: a
+  // press that moves 8px is a drag, and a shorter one still follows the link.
+  const handleMouseDown = (event: MouseEvent<HTMLDivElement>) => {
+    const control = (event.target as HTMLElement).closest(CONTROLS);
+    if (control && control !== event.currentTarget && event.currentTarget.contains(control)) return;
+    listeners?.onMouseDown?.(event);
   };
 
   return (
     <>
       <div
-        style={style}
-        {...modifiedListeners}
+        {...listeners}
         {...attributes}
-        ref={setNodeRef}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
+        aria-label={name}
+        onMouseDown={handleMouseDown}
+        // The browser would otherwise drag the link inside the card.
+        onDragStart={(event) => event.preventDefault()}
+        ref={(node) => {
+          setNodeRef(node);
+          setActivatorNodeRef(node);
+        }}
       >
         <Card
-          onClick={handleClick}
           className={cn(
-            'gap-4 rounded-md p-3 shadow-sm transition-colors',
-            onClick && !isDragging ? 'cursor-pointer hover:bg-accent' : 'cursor-grab',
+            'cursor-grab gap-4 rounded-md p-3 shadow-sm transition-colors',
             isDragging && 'pointer-events-none cursor-grabbing opacity-30',
             className,
           )}
@@ -250,15 +159,12 @@ export const KanbanCards = <T extends KanbanItemProps = KanbanItemProps>({
 }: KanbanCardsProps<T>) => {
   const { data } = useContext(KanbanContext) as KanbanContextProps<T>;
   const filteredData = data.filter((item) => item.column === props.id);
-  const items = filteredData.map((item) => item.id);
 
   return (
     <ScrollArea className="overflow-hidden">
-      <SortableContext items={items}>
-        <div className={cn('flex grow flex-col gap-2 p-2', className)} {...props}>
-          {filteredData.map(children)}
-        </div>
-      </SortableContext>
+      <div className={cn('flex grow flex-col gap-2 p-2', className)} {...props}>
+        {filteredData.map(children)}
+      </div>
       <ScrollBar orientation="vertical" />
     </ScrollArea>
   );
@@ -270,18 +176,20 @@ export const KanbanHeader = ({ className, ...props }: KanbanHeaderProps) => (
   <div className={cn('m-0 p-2 font-semibold text-sm', className)} {...props} />
 );
 
+/** The column under the pointer. Moving by keyboard has no pointer, so there it is the column the card overlaps. */
+const columnUnderCard: CollisionDetection = (args) =>
+  args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args);
+
 type KanbanProviderProps<
   T extends KanbanItemProps = KanbanItemProps,
   C extends KanbanColumnProps = KanbanColumnProps,
-> = Omit<DndContextProps, 'children'> & {
+> = Omit<DndContextProps, 'children' | 'onDragStart' | 'onDragEnd'> & {
   children: (column: C) => ReactNode;
   className?: string;
   columns: C[];
   data: T[];
-  onDataChange?: (data: T[]) => void;
-  onDragStart?: (event: DragStartEvent) => void;
-  onDragEnd?: (event: DragEndEvent) => void;
-  onDragOver?: (event: DragOverEvent) => void;
+  /** A card was dropped in another column. The board shows `data`, so the card moves once that changes. */
+  onCardMove?: (card: T, columnId: string) => void;
 };
 
 export const KanbanProvider = <
@@ -289,13 +197,10 @@ export const KanbanProvider = <
   C extends KanbanColumnProps = KanbanColumnProps,
 >({
   children,
-  onDragStart,
-  onDragEnd,
-  onDragOver,
   className,
   columns,
   data,
-  onDataChange,
+  onCardMove,
   ...props
 }: KanbanProviderProps<T, C>) => {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
@@ -321,59 +226,12 @@ export const KanbanProvider = <
     if (card) {
       setActiveCardId(event.active.id as string);
     }
-    onDragStart?.(event);
   };
 
-  const handleDragOver = (event: DragOverEvent) => {
-    const { active, over } = event;
-
-    if (!over) {
-      return;
-    }
-
-    const activeItem = data.find((item) => item.id === active.id);
-    const overItem = data.find((item) => item.id === over.id);
-
-    if (!activeItem) {
-      return;
-    }
-
-    const activeColumn = activeItem.column;
-    const overColumn = overItem?.column || columns.find((col) => col.id === over.id)?.id || columns[0]?.id;
-
-    if (activeColumn !== overColumn) {
-      let newData = [...data];
-      const activeIndex = newData.findIndex((item) => item.id === active.id);
-      const overIndex = newData.findIndex((item) => item.id === over.id);
-
-      newData[activeIndex].column = overColumn;
-      newData = arrayMove(newData, activeIndex, overIndex);
-
-      onDataChange?.(newData);
-    }
-
-    onDragOver?.(event);
-  };
-
-  const handleDragEnd = (event: DragEndEvent) => {
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
     setActiveCardId(null);
-
-    onDragEnd?.(event);
-
-    const { active, over } = event;
-
-    if (!over || active.id === over.id) {
-      return;
-    }
-
-    let newData = [...data];
-
-    const oldIndex = newData.findIndex((item) => item.id === active.id);
-    const newIndex = newData.findIndex((item) => item.id === over.id);
-
-    newData = arrayMove(newData, oldIndex, newIndex);
-
-    onDataChange?.(newData);
+    const card = data.find((item) => item.id === active.id);
+    if (card && over && card.column !== over.id) onCardMove?.(card, String(over.id));
   };
 
   const announcements: Announcements = {
@@ -405,9 +263,9 @@ export const KanbanProvider = <
     <KanbanContext.Provider value={{ columns, data, activeCardId }}>
       <DndContext
         accessibility={{ announcements }}
-        collisionDetection={closestCenter}
+        collisionDetection={columnUnderCard}
+        onDragCancel={() => setActiveCardId(null)}
         onDragEnd={handleDragEnd}
-        onDragOver={handleDragOver}
         onDragStart={handleDragStart}
         sensors={sensors}
         {...props}

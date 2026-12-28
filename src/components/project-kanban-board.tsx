@@ -36,6 +36,7 @@ import { DocumentTypeBadge } from '@/components/document-type-badge';
 import { DocumentTypeFilter } from '@/components/document-type-filter';
 import { useActiveLanguage } from '@/components/analytics-project-group';
 import { useDeployConfirm } from '@/components/deploy-confirm';
+import { whyCardCannotMove } from '@/components/project-board-move';
 import { withStatusChangeFeedback } from '@/components/status-change-feedback';
 import { capture } from '@/lib/analytics';
 import { buildDocumentPath } from '@/domain/document/document-url';
@@ -440,43 +441,30 @@ export default function ProjectKanbanBoard({
 
   const kanbanData: KanbanCardData[] = [...sortedDeployedCards, ...sortedOtherCards];
 
-  async function handleDataChange(newData: KanbanCardData[]) {
-    for (const newCard of newData) {
-      const oldCard = kanbanData.find((c) => c.id === newCard.id);
-      if (oldCard && oldCard.column !== newCard.column) {
-        const newStatus = getStatusForColumn(newCard.column);
-        const doc = newCard.document || oldCard.document;
-        const hasVersion = doc.versions && doc.versions.length > 0;
-        const versionId = hasVersion ? doc.versions[0].id : null;
+  async function handleCardMove(card: KanbanCardData, columnId: string) {
+    const to = getStatusForColumn(columnId);
+    if (!to) return;
 
-        if (newStatus && versionId) {
-          // Refused here rather than by the server after the drop: the card
-          // would otherwise land in the column, fail, and spring back.
-          const leavingDeployed = getStatusForColumn(oldCard.column) === DocumentStatus.DEPLOYED;
-          if ((newStatus === DocumentStatus.DEPLOYED || leavingDeployed) && !canDeploy) {
-            toast.warning('Only this language\u2019s manager or an administrator can deploy');
-            await loadDocuments();
-            continue;
-          }
-
-          if (newStatus === DocumentStatus.DEPLOYED && !(await confirmDeploy(versionId))) {
-            await loadDocuments();
-            continue;
-          }
-          try {
-            await withStatusChangeFeedback(
-              { from: getStatusForColumn(oldCard.column), to: newStatus, via: 'kanban_dnd', documentId: doc.id, versionId },
-              () => loaders.changeStatus(versionId, newStatus),
-            );
-            await loadDocuments();
-          } catch (error) {
-            console.error('Error updating document status:', error);
-            toast.error(actionErrorMessage(error, 'Failed to update status'));
-            await loadDocuments();
-          }
-        }
-      }
+    const version = card.document.versions?.[0];
+    const from: DocumentStatus | null = version?.status ?? null;
+    const refusal = whyCardCannotMove({ from, to, canDeploy });
+    if (refusal) {
+      toast.warning(refusal);
+      return;
     }
+
+    if (to === DocumentStatus.DEPLOYED && !(await confirmDeploy(version.id))) return;
+
+    try {
+      await withStatusChangeFeedback(
+        { from, to, via: 'kanban_dnd', documentId: card.document.id, versionId: version.id },
+        () => loaders.changeStatus(version.id, to),
+      );
+    } catch (error) {
+      console.error('Error updating document status:', error);
+      toast.error(actionErrorMessage(error, 'Failed to update status'));
+    }
+    await loadDocuments();
   }
 
   const shortDateFormatter = new Intl.DateTimeFormat('en-US', {
@@ -555,9 +543,9 @@ export default function ProjectKanbanBoard({
         </div>
       ) : (
         <div className="h-[calc(100vh-350px)]">
-          <KanbanProvider columns={columns} data={kanbanData} onDataChange={handleDataChange}>
+          <KanbanProvider columns={columns} data={kanbanData} onCardMove={handleCardMove}>
             {(column) => (
-              <KanbanBoard id={column.id} key={column.id}>
+              <KanbanBoard id={column.id} label={column.name} key={column.id}>
                 <KanbanHeader>
                   <div className="flex items-center gap-2">
                     <div className="h-2 w-2 rounded-full" style={{ backgroundColor: column.color }} />
