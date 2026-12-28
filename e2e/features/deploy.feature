@@ -25,3 +25,25 @@ Feature: Deploy
     Then its status should be "APPROVED"
     When I look at the status actions
     Then deploying should not be offered
+
+  @manager @business-critical @stubbed
+  Scenario: A language manager who is not an administrator deploys and takes it back
+    Given I open "Ash Wednesday Reflection" in German
+    When I dismiss the comment mentioning "liturgical calendar"
+    Then the comment mentioning "liturgical calendar" should be resolved
+    When I approve the translation
+    Then its status should be "APPROVED"
+    When I deploy the translation
+    Then I should see that the pull request was merged
+    And its status should be "DEPLOYED"
+    When I reload the page
+    And I revoke the deployment
+    Then its status should be "APPROVED"
+    When I reload the page
+    Then its status should be "APPROVED"
+
+  @translator @business-critical
+  Scenario: A translator cannot take a deployed translation back
+    Given I open "Day 1 - The Call" in Czech
+    Then its status should be "DEPLOYED"
+    And I should not be able to change its status

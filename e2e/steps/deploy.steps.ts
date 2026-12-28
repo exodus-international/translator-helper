@@ -33,3 +33,11 @@ Then('deploying should not be offered', async ({ page }) => {
   await expect(page.getByRole('menuitem').first()).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Deploy', exact: true })).toHaveCount(0);
 });
+
+When('I revoke the deployment', async ({ page }) => {
+  await changeStatus(page, 'Revoke deployment');
+});
+
+Then('I should not be able to change its status', async ({ page }) => {
+  await expect(page.getByRole('button', { name: /^Document status:/ })).toBeDisabled();
+});

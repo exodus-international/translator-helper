@@ -33,6 +33,11 @@ const SEEDED = [
   // the admin; Slovak only shows a translator what is not offered.
   { title: 'Day 2 - Discipline of Prayer', projectSlug: 'exodus90', slug: 'ex90-day-2', languageCode: 'cs' },
   { title: 'Day 1 - The Call', projectSlug: 'exodus90', slug: 'ex90-day-1', languageCode: 'sk' },
+  // In review in the seed with one open comment. The German manager takes it
+  // from there to deployed and back.
+  { title: 'Ash Wednesday Reflection', projectSlug: 'lent2026', slug: 'lent-ash-wednesday', languageCode: 'de' },
+  // Deployed in the seed, for a translator who may not take it back.
+  { title: 'Day 1 - The Call', projectSlug: 'exodus90', slug: 'ex90-day-1', languageCode: 'cs' },
 ] as const;
 
 const LANGUAGE_CODES: Record<string, string> = {

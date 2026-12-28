@@ -80,6 +80,7 @@ scenario picks who it runs as with a tag:
 | `@admin2` | `admin2@example.org`, project manager for de and fr |
 | `@translator` | `translator@example.org`, editor cs, translator sk |
 | `@reviewer` | `reviewer@example.org`, reviewer hr and sk |
+| `@manager` | `translator2@example.org`, project manager for de, not an administrator |
 | *(untagged)* | signed out |
 
 Onboarding is covered by the registration scenarios: the seed marks every seeded person as
