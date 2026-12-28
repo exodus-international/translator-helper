@@ -8,6 +8,7 @@ import { capture } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 import {
   CalendarClock,
+  Check,
   ClipboardList,
   Clock3,
   Hourglass,
@@ -36,26 +37,26 @@ const allWork: Filter = {
   value: 'all',
   label: 'All work',
   icon: ClipboardList,
-  tone: 'bg-secondary text-secondary-foreground',
+  tone: 'text-foreground',
 };
 const translations: Filter = {
   value: 'translate',
   label: 'To translate',
   icon: PenLine,
-  tone: 'bg-hue-blue/10 text-hue-blue',
+  tone: 'text-hue-blue',
 };
-const reviews: Filter = { value: 'review', label: 'To review', icon: Clock3, tone: 'bg-hue-amber/10 text-hue-amber' };
+const reviews: Filter = { value: 'review', label: 'To review', icon: Clock3, tone: 'text-hue-amber' };
 const waiting: Filter = {
   value: 'waiting',
   label: 'Waiting',
   icon: Hourglass,
-  tone: 'bg-hue-violet/10 text-hue-violet',
+  tone: 'text-hue-violet',
 };
 const unassigned: Filter = {
   value: 'unassigned',
   label: 'Unassigned',
   icon: UserRoundSearch,
-  tone: 'bg-hue-violet/10 text-hue-violet',
+  tone: 'text-hue-violet',
 };
 const filters: Record<WorkScope, Filter[]> = {
   mine: [allWork, translations, reviews, waiting],
@@ -131,6 +132,7 @@ export function WorkQueue({ scope, items, userId, now, assignments }: WorkQueueP
     items: option.value === 'all' ? rows : rows.filter((item) => matchesFilter(item, option.value, personalId)),
   }));
   const active = groups.find((group) => group.value === filter) ?? groups[0];
+  const OverdueIcon = lateOnly ? Check : CalendarClock;
 
   if (items.length === 0) {
     return (
@@ -179,8 +181,8 @@ export function WorkQueue({ scope, items, userId, now, assignments }: WorkQueueP
       </Empty>
     );
   const queue = (
-    <div className="rounded-lg border">
-      <div className="flex flex-wrap items-center gap-2 p-3">
+    <div className="rounded-xl border">
+      <div className="flex flex-wrap items-center gap-2 p-3 @sm:px-4">
         <div className="w-full @2xl:me-auto @2xl:w-72">
           <DashboardSearch label="Search work or people" value={query} onChange={setQuery} />
         </div>
@@ -209,20 +211,20 @@ export function WorkQueue({ scope, items, userId, now, assignments }: WorkQueueP
         {scope !== 'deploy' && (
           <Button
             variant={lateOnly ? 'default' : 'outline'}
-            className="@max-sm:px-2"
+            className="@max-sm:gap-1 @max-sm:has-[>svg]:px-2"
             aria-pressed={lateOnly}
             onClick={() => setLateOnly(!lateOnly)}
           >
-            <CalendarClock data-icon="inline-start" className="hidden @sm:block" />
+            <OverdueIcon data-icon="inline-start" />
             Overdue
-            <Badge variant="secondary">
+            <Badge variant="secondary" className="rounded-sm tabular-nums @max-sm:px-1">
               {overdue.filter((item) => matchesFilter(item, filter, personalId)).length}
             </Badge>
           </Button>
         )}
       </div>
       <span role="status" className="sr-only">
-        {active.items.length} matching {active.items.length === 1 ? 'document' : 'documents'}
+        {active.items.length} matching {active.items.length === 1 ? 'task' : 'tasks'}
       </span>
       {scope === 'deploy' ? results : <TabsContent value={active.value}>{results}</TabsContent>}
     </div>
@@ -235,27 +237,18 @@ export function WorkQueue({ scope, items, userId, now, assignments }: WorkQueueP
       <TabsList
         variant="line"
         aria-label="Filter work"
-        className="grid h-auto w-full grid-cols-2 gap-2 border-0 @2xl:grid-cols-4 @2xl:gap-3"
+        className="grid h-auto w-full grid-cols-2 gap-x-3 gap-y-1 border-0 @2xl:grid-cols-4 @2xl:gap-x-4"
       >
         {groups.map(({ value, label, icon: Icon, tone, items }) => (
           <TabsTrigger
             key={value}
             value={value}
-            className="mb-0 h-auto min-w-0 justify-start gap-2 rounded-lg border border-border p-3 hover:bg-muted/50 data-active:border-foreground data-active:ring-1 data-active:ring-foreground @xl:gap-3 @xl:p-4"
+            className="mb-0 h-auto min-h-11 min-w-0 justify-start gap-2 rounded-t-md border-border px-2 py-2 hover:bg-muted/50 data-active:bg-muted data-active:font-semibold @sm:px-3 @3xl:min-h-13"
           >
-            <span
-              className={cn(
-                'hidden size-9 shrink-0 items-center justify-center rounded-lg @xs:flex @2xl:hidden @3xl:flex',
-                tone,
-              )}
-            >
-              <Icon aria-hidden />
-            </span>
-            <span className="flex flex-col items-start gap-1">
-              <span className="text-start text-sm whitespace-normal">{label}</span>
-              <span className="text-2xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
-                {items.length}
-              </span>
+            <Icon aria-hidden className={cn('hidden @sm:block @2xl:hidden @3xl:block', tone)} />
+            <span className="text-start whitespace-normal">{label}</span>
+            <span className="ms-auto text-lg leading-none font-semibold text-foreground tabular-nums @3xl:text-xl">
+              {items.length}
             </span>
           </TabsTrigger>
         ))}

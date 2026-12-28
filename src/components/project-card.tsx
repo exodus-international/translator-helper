@@ -10,12 +10,12 @@ export default function ProjectCard({ project }: { project: DashboardProject }) 
   const total = project.documents * project.languages.length;
 
   return (
-    <Card className="relative gap-4 py-4">
+    <Card className="relative gap-4 rounded-xl py-4 shadow-none">
       <CardHeader>
         <CardTitle>
           <Link
             href={href}
-            className="group flex items-start justify-between gap-2 after:absolute after:inset-0 after:rounded-lg"
+            className="group flex items-start justify-between gap-2 after:absolute after:inset-0 after:rounded-xl"
           >
             <bdi className="leading-snug wrap-anywhere group-hover:underline group-hover:underline-offset-4">
               {project.name}
@@ -24,11 +24,11 @@ export default function ProjectCard({ project }: { project: DashboardProject }) 
           </Link>
         </CardTitle>
         {project.description && (
-          <CardDescription className="line-clamp-2 wrap-anywhere">{project.description}</CardDescription>
+          <CardDescription className="text-pretty wrap-anywhere">{project.description}</CardDescription>
         )}
       </CardHeader>
-      <CardContent className="mt-auto flex flex-col gap-2">
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <CardContent className="mt-auto grid grid-rows-[auto_auto_0.375rem] gap-2">
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
           <span className="inline-flex items-center gap-1.5">
             <FileText aria-hidden className="size-3.5" />
             {project.documents} {project.documents === 1 ? 'document' : 'documents'}
@@ -42,7 +42,7 @@ export default function ProjectCard({ project }: { project: DashboardProject }) 
           <>
             <div className="flex items-center justify-between gap-2 text-sm tabular-nums">
               <span>
-                {project.deployed} of {total} {total === 1 ? 'translation' : 'translations'} deployed
+                {project.deployed}/{total} {total === 1 ? 'translation' : 'translations'} deployed
               </span>
               <span className="font-medium">{Math.round((project.deployed * 100) / total)}%</span>
             </div>
@@ -60,12 +60,12 @@ export default function ProjectCard({ project }: { project: DashboardProject }) 
         )}
       </CardContent>
       {project.languages.length > 0 && (
-        <CardFooter className="flex-wrap gap-1.5">
+        <CardFooter className="flex-wrap gap-2">
           {project.languages.map((language) => (
             <Badge
               key={language.id}
               variant="outline"
-              className="relative h-auto min-h-7 max-w-full"
+              className="relative h-auto min-h-8 max-w-full rounded-sm transition-colors hover:underline hover:underline-offset-4"
               render={<Link prefetch={false} href={`${href}?lang=${encodeURIComponent(language.code)}`} />}
             >
               <span className="wrap-anywhere whitespace-normal">{language.name}</span>

@@ -229,6 +229,15 @@ Search by document, project, language or teammate. You can combine a search with
 </details>
 
 <details>
+<summary>View team assignments on a tablet</summary>
+
+| Find a document in Team | Edit the assignment |
+| --- | --- |
+| ![Team on a tablet](images/dashboard/team-tablet.png) | ![Manage assignment on a tablet](images/dashboard/manage-assignment-tablet.png) |
+
+</details>
+
+<details>
 <summary>View team assignments on mobile</summary>
 
 | Find a document in Team | Edit the assignment |

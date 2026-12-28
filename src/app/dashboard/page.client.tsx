@@ -58,7 +58,7 @@ export default function DashboardClient({ user, projects, mine, deploy, now, ann
       <div className="dashboard @container mx-auto flex w-full max-w-[90rem] flex-col gap-8 px-4 py-6 lg:px-6">
         <Tabs
           defaultValue="mine"
-          className="gap-5"
+          className="gap-4"
           onValueChange={(view) => {
             if (view === 'team' && !team) void loadTeam();
           }}
@@ -77,7 +77,10 @@ export default function DashboardClient({ user, projects, mine, deploy, now, ann
                 <ArrowDown data-icon="inline-end" />
               </Button>
             </div>
-            <TabsList aria-label="Work view" className="h-auto min-h-10 w-full flex-wrap @sm:w-fit [&>button]:min-h-8">
+            <TabsList
+              aria-label="Work view"
+              className="h-auto w-full flex-wrap p-1 @sm:w-fit [&>button]:min-h-9 [&>button]:rounded-sm"
+            >
               <TabsTrigger value="mine">
                 <UserRound className="hidden @sm:block" /> My Work
               </TabsTrigger>
@@ -91,7 +94,9 @@ export default function DashboardClient({ user, projects, mine, deploy, now, ann
                     <span className="hidden @sm:inline">Ready to deploy</span>
                     <span className="@sm:hidden">Deploy</span>
                   </span>
-                  <Badge variant="secondary">{deploy.length}</Badge>
+                  <Badge variant="secondary" className="rounded-sm tabular-nums">
+                    {deploy.length}
+                  </Badge>
                 </TabsTrigger>
               )}
             </TabsList>

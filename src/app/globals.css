@@ -510,13 +510,19 @@
 }
 
 /* Keep the keyboard indicator distinct from the selected work filter. */
-.dashboard :is(a, button, [role='tabpanel'], input, textarea):focus-visible {
+.dashboard :is(a, button, [role='tabpanel'], input:not([data-slot='input-group-control']), textarea):focus-visible,
+.dashboard [data-slot='input-group']:has(:focus-visible) {
   outline: 2px solid var(--foreground);
   outline-offset: 2px;
+  box-shadow: none;
 }
 
 .dashboard li > a:focus-visible {
   outline-offset: -2px;
+}
+
+.dashboard [data-slot='dialog-close'] {
+  @apply top-2 right-2 grid size-8 place-items-center rounded-md sm:top-4 sm:right-4;
 }
 
 .dashboard [data-slot='button'] {

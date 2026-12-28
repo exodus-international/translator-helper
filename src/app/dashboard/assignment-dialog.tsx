@@ -95,26 +95,26 @@ export function AssignmentDialog({ item, team, controls }: AssignmentProps) {
             type="button"
             variant="outline"
             size="sm"
-            className="absolute end-2 top-2 w-22 transition-colors @xl:top-1/2 @xl:end-3 @xl:w-9 @xl:-translate-y-1/2 @5xl:w-22"
+            className="absolute end-3 top-3 h-9 w-22 @sm:end-4 @xl:top-1/2 @xl:-translate-y-1/2 @3xl:w-9 @5xl:w-22"
             title="Manage assignment"
             aria-label={`${action === 'Assign' ? 'Assign' : 'Edit assignment for'} ${item.document.title} in ${item.language.name}`}
           />
         }
       >
         <UserRoundPen data-icon="inline-start" />
-        <span className="@xl:hidden @5xl:inline">{action}</span>
+        <span className="@3xl:hidden @5xl:inline">{action}</span>
       </DialogTrigger>
       <DialogContent
-        className="dashboard max-h-[90dvh] overflow-y-auto overscroll-contain p-4 sm:p-6 motion-reduce:transition-none"
+        className="dashboard max-h-[90dvh] overflow-y-auto overscroll-contain rounded-xl p-4 sm:p-6 motion-reduce:transition-none"
         showCloseButton={!saving}
       >
-        <DialogHeader className="min-w-0 pe-5 text-start">
-          <DialogTitle>Manage assignment</DialogTitle>
-          <DialogDescription className="wrap-anywhere">
-            {item.document.title} · {item.language.name} · {item.project?.name}
+        <DialogHeader className="min-w-0 gap-1 text-start">
+          <DialogTitle className="pe-8">Manage assignment</DialogTitle>
+          <DialogDescription className="text-pretty wrap-anywhere">
+            {[item.document.title, item.language.name, item.project?.name].filter(Boolean).join(' · ')}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={save} className="flex min-w-0 flex-col gap-5">
+        <form onSubmit={save} className="flex min-w-0 flex-col gap-4">
           <FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_11rem] sm:gap-4">
             <Field className="min-w-0 gap-2">
               <FieldLabel htmlFor={`${id}-translator`}>Translator</FieldLabel>

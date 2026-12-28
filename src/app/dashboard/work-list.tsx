@@ -48,7 +48,7 @@ function Person({
       <span className="text-muted-foreground @3xl:sr-only">{role}</span>
       {person ? (
         <>
-          <span aria-hidden className="hidden @sm:inline-flex">
+          <span aria-hidden className="hidden @sm:inline-flex @xl:hidden @3xl:inline-flex">
             <UserAvatar name={person.name} image={person.image} email={person.email} size="sm" />
           </span>
           <bdi className="wrap-anywhere">{person.id === userId ? 'You' : person.name || person.email}</bdi>
@@ -79,7 +79,7 @@ function Stage({ item, mine, waiting }: { item: WorkItem; mine: boolean; waiting
   const Icon = waiting ? Hourglass : item.status === DocumentStatus.PENDING_TRANSLATION ? CircleDashed : config.icon;
   return (
     <span className="flex flex-col items-start gap-0.5">
-      <Badge variant="outline" className="h-auto min-h-6">
+      <Badge variant="secondary" className="h-auto min-h-6 rounded-sm">
         <Icon aria-hidden className={waiting ? 'text-hue-violet' : config.color.textClass} data-icon="inline-start" />
         {waiting ? 'Waiting' : mine ? actionLabels[item.status] : config.name}
       </Badge>
@@ -89,7 +89,7 @@ function Stage({ item, mine, waiting }: { item: WorkItem; mine: boolean; waiting
 }
 
 const columns =
-  'grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[minmax(0,1fr)_auto_auto_var(--row-action,1rem)] @3xl:grid-cols-[minmax(0,2fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_7rem_6.75rem_var(--row-action,1rem)]';
+  'grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[minmax(0,1fr)_7rem_var(--row-action,1rem)] @3xl:grid-cols-[minmax(0,2fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_7rem_6.75rem_var(--row-action,1rem)]';
 const pageSize = 6;
 
 interface ListProps {
@@ -118,7 +118,11 @@ export function WorkList({ items, userId, scope, now, assignments }: ListProps) 
   }
 
   return (
-    <div className={cn(assignments?.teams.size && '[--row-action:2.25rem] @5xl:[--row-action:5.25rem]')}>
+    <div
+      className={cn(
+        assignments?.teams.size && '[--row-action:5.5rem] @3xl:[--row-action:2.25rem] @5xl:[--row-action:5.5rem]',
+      )}
+    >
       <div
         aria-hidden
         className={cn(
@@ -155,14 +159,14 @@ export function WorkList({ items, userId, scope, now, assignments }: ListProps) 
                 href={url}
                 prefetch={false}
                 className={cn(
-                  'group grid scroll-mt-16 items-center gap-x-3 gap-y-2 px-4 py-3 text-sm transition-colors duration-100 hover:bg-muted/40 @max-3xl:text-xs',
+                  'group grid scroll-mt-16 items-center gap-x-3 gap-y-2 px-3 py-3 text-sm transition-colors duration-100 hover:bg-muted/40 @max-3xl:text-xs @sm:px-4',
                   columns,
                 )}
               >
                 <span
                   className={cn(
                     'col-span-full flex min-w-0 items-center gap-3 @xl:col-span-1',
-                    team && '@max-xl:pe-20',
+                    team && '@max-xl:pe-24',
                   )}
                 >
                   <TypeIcon
@@ -176,7 +180,7 @@ export function WorkList({ items, userId, scope, now, assignments }: ListProps) 
                     </bdi>
                     <span className="text-xs text-muted-foreground">
                       {[project?.name, type?.name].filter(Boolean).join(' · ')}
-                      <span className="@xl:hidden">
+                      <span className="@3xl:hidden">
                         {project || type ? ' · ' : ''}
                         <bdi>{language.name}</bdi>
                       </span>
@@ -189,10 +193,10 @@ export function WorkList({ items, userId, scope, now, assignments }: ListProps) 
                     />
                   )}
                 </span>
-                <span className="hidden wrap-anywhere @xl:block @xl:col-start-2 @xl:row-start-1 @3xl:col-auto @3xl:row-auto">
+                <span className="hidden wrap-anywhere @3xl:block">
                   <bdi>{language.name}</bdi>
                 </span>
-                <span className="col-span-full flex flex-wrap gap-x-5 gap-y-1.5 @xl:col-span-2 @xl:row-start-2 @3xl:contents">
+                <span className="col-span-full flex flex-wrap gap-x-4 gap-y-1 @sm:grid @sm:grid-cols-2 @xl:col-span-1 @xl:row-start-2 @3xl:contents">
                   <Person
                     person={item.translator}
                     role="Translator"
@@ -201,7 +205,7 @@ export function WorkList({ items, userId, scope, now, assignments }: ListProps) 
                   />
                   <Person person={item.reviewer} role="Reviewer" userId={userId} current={reviewing} />
                 </span>
-                <span className="col-start-2 row-start-2 @xl:col-span-1 @xl:col-start-3 @xl:row-start-1 @3xl:col-auto @3xl:row-auto">
+                <span className="col-start-2 row-start-2 @xl:row-start-1 @3xl:col-auto @3xl:row-auto">
                   {scope === 'deploy' ? (
                     <span>
                       <span className="@3xl:sr-only">Updated </span>
@@ -211,13 +215,13 @@ export function WorkList({ items, userId, scope, now, assignments }: ListProps) 
                     <Deadline item={item} now={now} />
                   )}
                 </span>
-                <span className="col-start-1 row-start-2 @xl:col-start-3 @xl:row-start-2 @3xl:col-auto @3xl:row-auto">
+                <span className="col-start-1 row-start-2 @xl:col-start-2 @3xl:col-auto @3xl:row-auto">
                   <Stage item={item} mine={scope === 'mine'} waiting={waiting} />
                 </span>
                 {!team && (
                   <ChevronRight
                     aria-hidden
-                    className="hidden size-4 text-muted-foreground @xl:col-start-4 @xl:row-start-1 @xl:block @3xl:col-auto @3xl:row-auto rtl:rotate-180"
+                    className="hidden size-4 text-muted-foreground @xl:col-start-3 @xl:row-start-1 @xl:block @3xl:col-auto @3xl:row-auto rtl:rotate-180"
                   />
                 )}
               </Link>
@@ -227,7 +231,7 @@ export function WorkList({ items, userId, scope, now, assignments }: ListProps) 
         })}
       </ul>
       {last > 0 && (
-        <div className="flex items-center justify-between gap-2 border-t px-4 py-2">
+        <div className="flex items-center justify-between gap-2 border-t px-3 py-2 @sm:px-4">
           <span className="text-sm text-muted-foreground tabular-nums" role="status">
             {start + 1}–{end} of {items.length}
           </span>

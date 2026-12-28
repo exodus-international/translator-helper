@@ -3,10 +3,10 @@ import { QueueSkeleton } from './queue-skeleton';
 
 export default function DashboardLoading() {
   return (
-    <div className="@container mx-auto flex w-full max-w-[90rem] flex-col gap-5 px-4 py-6 lg:px-6 motion-reduce:**:animate-none">
+    <div className="@container mx-auto flex w-full max-w-[90rem] flex-col gap-4 px-4 py-6 lg:px-6 motion-reduce:**:animate-none">
       <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-center @2xl:justify-between">
         <Skeleton className="h-8 w-44" />
-        <Skeleton className="h-10 w-full max-w-72" />
+        <Skeleton className="h-11 w-full max-w-72" />
       </div>
       <QueueSkeleton />
       <Skeleton className="mt-3 h-7 w-32" />
