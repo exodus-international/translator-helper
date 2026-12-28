@@ -50,7 +50,7 @@ const version = (status: DocumentStatus): Version => ({ id: 'version-1', status 
 const fns = (calls: Call[]) => calls.map((call) => call.fn);
 
 describe('the two decisions the action asks before it loads anything', () => {
-  it('knows a move in or out of DEPLOYED needs the language manager', () => {
+  it('knows a move in or out of DEPLOYED', () => {
     assert.equal(involvesDeployed(DocumentStatus.APPROVED, DocumentStatus.DEPLOYED), true);
     assert.equal(involvesDeployed(DocumentStatus.DEPLOYED, DocumentStatus.APPROVED), true);
     assert.equal(involvesDeployed(DocumentStatus.PENDING_REVIEW, DocumentStatus.APPROVED), false);

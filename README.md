@@ -195,7 +195,7 @@ Each page follows a server/client split:
 4. Add comments, edit if needed
 5. Approve or request changes
 
-### 4. Deploy (Deployers Only)
+### 4. Deploy (Language Editors, Managers and Deployers)
 
 1. Dashboard shows approved documents (Ready to Deploy tab)
 2. Click "View & Deploy"
@@ -233,7 +233,7 @@ flowchart LR
 
 6. **DEPLOYED (Texts Deployed)**: Deployer (e.g., Pavel) moves the approved text to deployed status
 
-Anyone on a language's team, in any role, and any administrator can move that language's documents between statuses, not only the assigned translator. A translator who is ill or away then does not block the document. People from other languages cannot change the status. Deploying, and moving back from deployed, stays with the language's manager and administrators.
+Anyone on a language's team, in any role, and any administrator can move that language's documents between statuses, not only the assigned translator. A translator who is ill or away then does not block the document. People from other languages cannot change the status. Deploying, and moving back from deployed, stays with the language's editors, its manager and administrators.
 
 ## Database Schema
 

@@ -26,7 +26,6 @@ import { validateTransition } from './document-version.transitions';
 import { getDocumentById } from '../document/document.repository';
 import { getLanguageById } from '../language/language.repository';
 import { getUserLanguages, getUserRoleForLanguage } from '../user-language/user-language.repository';
-import { resolveLanguageViewer } from '../language/language-access';
 import { getSourceProjectById } from '../source-project/source-project.repository';
 import {
   createTranslationProject,
@@ -34,7 +33,7 @@ import {
 } from '../translation-project/translation-project.repository';
 import {
   assignDocumentVersion,
-  assignmentSelect,
+  getApprovedVersionsToDeploy,
   claimDocumentVersion,
   createDocumentVersion,
   deleteDocumentVersion,
@@ -284,10 +283,11 @@ export async function updateDocumentVersionStatusAction(
   await authorize({ language: existingVersion.languageId, role: 'member' });
 
   // Deploying publishes this language's work to the content repository, so it
-  // belongs to the people answerable for that language -- its manager and any
-  // administrator. Leaving DEPLOYED is the same decision in reverse.
+  // belongs to the people answerable for how that language reads -- its editors,
+  // its manager and any administrator. Leaving DEPLOYED is the same decision in
+  // reverse.
   if (involvesDeployed(existingVersion.status, status)) {
-    await authorize({ language: existingVersion.languageId, role: 'manager' });
+    await authorize({ language: existingVersion.languageId, role: 'editor' });
   }
 
   try {
@@ -380,34 +380,14 @@ export async function assignDocumentVersionAction(input: unknown) {
   });
 }
 
-/**
- * The deploy queue: approved work waiting to be published, for the people who
- * can publish it. An administrator sees every language; a manager sees the
- * ones they manage, and nobody else has a queue at all.
- */
+/** The deploy queue of the signed-in person. */
 export async function getApprovedVersionsAction() {
   const { user } = await authorize('authenticated');
 
-  const viewer = resolveLanguageViewer({
-    isAdmin: user.role === Role.ADMIN,
-    memberships: user.role === Role.ADMIN ? [] : await getUserLanguages(user.id),
-  });
+  const isAdmin = user.role === Role.ADMIN;
 
-  if (viewer.kind === 'none') {
-    return [];
-  }
-
-  return prisma.documentVersion.findMany({
-    where: {
-      status: DocumentStatus.APPROVED,
-      language: {
-        isSource: false,
-        ...(viewer.kind === 'manager' ? { id: { in: viewer.languageIds } } : {}),
-      },
-    },
-    select: assignmentSelect,
-    orderBy: {
-      updatedAt: 'desc',
-    },
+  return getApprovedVersionsToDeploy({
+    isAdmin,
+    memberships: isAdmin ? [] : await getUserLanguages(user.id),
   });
 }

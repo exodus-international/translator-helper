@@ -172,9 +172,9 @@ const ROOT_NAV_ITEMS: NavItem[] = [
   { href: '/bible', label: 'Bible', icon: BookOpenText },
 ];
 
-// Editorial rather than administrative: a language's Project Manager writes the
-// guidance and everyone on the language can read it, so it sits with the work
-// rather than in the Admin group.
+// Editorial rather than administrative: a language's editors and manager write
+// the guidance and everyone on the language can read it, so it sits with the
+// work rather than in the Admin group.
 const INSTRUCTIONS_NAV_ITEM: NavItem = { href: '/instructions', label: 'AI instructions', icon: ScrollText };
 
 // Languages sits at /languages rather than under /admin: the page is a place of

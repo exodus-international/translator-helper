@@ -487,7 +487,7 @@ export default function DashboardClient({
 
           {/* Waiting for Deploy — the server returns only what this person can
               publish, so an empty list is the gate: all languages for an
-              administrator, their own for a language manager, none otherwise. */}
+              administrator, the ones they edit or manage for everyone else. */}
           {approvedVersions.length > 0 && (
             <section>
               <div className="flex items-center justify-between mb-4">

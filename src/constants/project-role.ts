@@ -19,7 +19,14 @@ export const PROJECT_ROLE_LABELS: Record<ProjectRole, string> = {
 /** Most-privileged first, which is the order a roster reads best in. */
 export const PROJECT_ROLE_SEQUENCE = [
   ProjectRole.PROJECT_MANAGER,
-  ProjectRole.REVIEWER,
   ProjectRole.EDITOR,
+  ProjectRole.REVIEWER,
   ProjectRole.TRANSLATOR,
 ] as const;
+
+/**
+ * The roles that answer for how a language reads: they deploy its work and
+ * write its AI instructions. The server asks the same question with
+ * `authorize({ language, role: 'editor' })`.
+ */
+export const EDITOR_OR_ABOVE: readonly ProjectRole[] = [ProjectRole.EDITOR, ProjectRole.PROJECT_MANAGER];

@@ -29,7 +29,12 @@ Then('the document should link to pull request {int}', async ({ page }, number: 
   await expect(page.getByRole('link', { name: `PR #${number}` }).first()).toBeVisible();
 });
 
+Then('deploying should be offered', async ({ page }) => {
+  await expect(page.getByRole('menuitem', { name: 'Deploy' })).toBeEnabled();
+});
+
 Then('deploying should not be offered', async ({ page }) => {
   await expect(page.getByRole('menuitem').first()).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Deploy', exact: true })).toHaveCount(0);
+  // Not exact: the item's name also carries the status it leads to.
+  await expect(page.getByRole('menuitem', { name: 'Deploy' })).toHaveCount(0);
 });

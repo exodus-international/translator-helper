@@ -188,7 +188,7 @@ interface ProjectKanbanBoardProps {
   languages: Language[];
   /**
    * Language ids this person may deploy, resolved on the server: every language
-   * for an administrator, the managed ones for a language manager. The Deployed
+   * for an administrator, else the ones they edit or manage. The Deployed
    * column is shown to everyone -- seeing what has shipped is not a privilege --
    * but moving work into or out of it is not.
    */
@@ -453,7 +453,7 @@ export default function ProjectKanbanBoard({
           // would otherwise land in the column, fail, and spring back.
           const leavingDeployed = getStatusForColumn(oldCard.column) === DocumentStatus.DEPLOYED;
           if ((newStatus === DocumentStatus.DEPLOYED || leavingDeployed) && !canDeploy) {
-            toast.warning('Only this language\u2019s manager or an administrator can deploy');
+            toast.warning('Only this language\u2019s editors and managers, or an administrator, can deploy');
             await loadDocuments();
             continue;
           }

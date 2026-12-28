@@ -18,15 +18,15 @@ import * as React from 'react';
 import { toast } from 'sonner';
 
 /** Shown wherever deploying is refused, so the reason is the same everywhere. */
-const DEPLOY_DENIED = 'Only this language\u2019s manager or an administrator can deploy';
+const DEPLOY_DENIED = 'Only this language\u2019s editors and managers, or an administrator, can deploy';
 
 interface StatusDropdownProps {
   currentStatus: DocumentStatus | null;
   versionId: string;
   /**
    * Resolved on the server against this version's language: an administrator,
-   * or that language's manager. The client cannot answer it from the session
-   * alone, which is why it arrives as a prop.
+   * or that language's editors and manager. The client cannot answer it from the
+   * session alone, which is why it arrives as a prop.
    */
   canDeploy: boolean;
   /**
@@ -140,7 +140,7 @@ export function StatusDropdown({
     }
 
     if (displayedStatus === DocumentStatus.DEPLOYED && !canDeploy) {
-      toast.warning('Deployed work can only be moved back by this language\u2019s manager or an administrator');
+      toast.warning('Deployed work can only be moved back by this language\u2019s editors and managers, or an administrator');
       return;
     }
 

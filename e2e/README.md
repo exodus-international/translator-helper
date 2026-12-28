@@ -226,7 +226,7 @@ the status control is named `Document status: <status>`, the editor panes are te
 - **Review and suggestions** — approval refused while feedback is open, applying a suggestion,
   approval succeeding once nothing is open, dismissing and reopening a comment
 - **Deploy** — an approved translation deployed against the stubbed GitHub API, its pull request
-  merged and linked, and a translator not offered deploy at all
+  merged and linked, an editor offered deploy in their language, and a translator not offered it at all
 - **Administration happy paths** — creating a document by typing and by upload, creating a source
   project, creating an invitation, and the empty states of a new project and a new language
 

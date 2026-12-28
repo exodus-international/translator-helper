@@ -44,10 +44,10 @@ Translation Helper is a web application for managing the translation workflow of
 
 There are two global roles:
 
-| Role           | Description                                                                           |
-| -------------- | ------------------------------------------------------------------------------------- |
-| **Translator** | Can create, translate, and review documents                                           |
-| **Deployer**   | All translator permissions + admin features (deploy, manage languages/projects/users) |
+| Role           | Description                                                                                          |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| **Translator** | Can create, translate, and review documents                                                          |
+| **Deployer**   | All translator permissions + admin features (deploy every language, manage languages/projects/users) |
 
 ---
 
@@ -78,7 +78,7 @@ Translation instructions support Markdown and should cover:
 - Common pitfalls or false friends
 - Links to external style guides
 
-Translators can view these instructions from **Settings > Language Instructions**.
+Everyone on the language's team can read these instructions under **AI instructions** in the sidebar. The language's editors, its manager and administrators can edit them there.
 
 ---
 
@@ -105,12 +105,12 @@ The system automatically creates a **Translation Project** for each existing lan
 2. Click **Add Member**
 3. Select a user and assign a project role:
 
-| Project Role        | Capabilities                                       |
-| ------------------- | -------------------------------------------------- |
-| **Project Manager** | Assign documents, manage team, review translations |
-| **Reviewer**        | Review and approve translations, request changes   |
-| **Editor**          | Translate and edit translations, review            |
-| **Translator**      | Translate documents                                |
+| Project Role        | Capabilities                                                                     |
+| ------------------- | -------------------------------------------------------------------------------- |
+| **Project Manager** | Assign documents, manage team, review translations, deploy, edit AI instructions |
+| **Editor**          | Translate and edit translations, review, deploy, edit AI instructions            |
+| **Reviewer**        | Review and approve translations, request changes                                 |
+| **Translator**      | Translate documents                                                              |
 
 #### Assigning Documents
 
@@ -148,7 +148,7 @@ Your dashboard (`/dashboard`) shows:
 
 #### Step 4: Read Translation Instructions
 
-Go to **Settings > Language Instructions** to read any guidelines set by the team for your language.
+Open **AI instructions** in the sidebar to read any guidelines set by the team for your language.
 
 ---
 
@@ -247,7 +247,7 @@ The translation interface has two panels:
 
 Drafts are auto-saved every 5 seconds while you type.
 
-You do not have to be the assigned translator to submit. Anyone on that language's team, and any administrator, can submit a document for review or move it to another status, so the work goes on when the translator is away. Only the language's manager or an administrator can deploy.
+You do not have to be the assigned translator to submit. Anyone on that language's team, and any administrator, can submit a document for review or move it to another status, so the work goes on when the translator is away. Only the language's editors, its manager or an administrator can deploy.
 
 After submitting for review, you cannot edit the translation until a reviewer either approves it or requests changes.
 
@@ -405,31 +405,31 @@ The complete lifecycle of a document from creation to deployment:
 
 ### Global Roles
 
-Both translators and deployers can create, translate, review, and approve documents. The key difference is that only deployers can deploy and access admin features.
+Both translators and deployers can create, translate, review, and approve documents. The key difference is that only deployers can access admin features. Deployers can deploy every language; anyone else needs the Editor or Project Manager role in that language.
 
-| Permission                    | Translator | Deployer |
-| ----------------------------- | :--------: | :------: |
-| Create documents              |    Yes     |   Yes    |
-| Translate documents           |    Yes     |   Yes    |
-| Review & approve translations |    Yes     |   Yes    |
-| Add comments & suggestions    |    Yes     |   Yes    |
-| Deploy translations           |     No     |   Yes    |
-| Manage languages              |     No     |   Yes    |
-| Manage projects               |     No     |   Yes    |
-| Manage users                  |     No     |   Yes    |
+| Permission                    |   Translator    | Deployer |
+| ----------------------------- | :-------------: | :------: |
+| Create documents              |       Yes       |   Yes    |
+| Translate documents           |       Yes       |   Yes    |
+| Review & approve translations |       Yes       |   Yes    |
+| Add comments & suggestions    |       Yes       |   Yes    |
+| Deploy translations           | By project role |   Yes    |
+| Manage languages              |       No        |   Yes    |
+| Manage projects               |       No        |   Yes    |
+| Manage users                  |       No        |   Yes    |
 
 ### Project Roles
 
 Roles are assigned **per language**, not per project. Being a Czech Reviewer makes you a reviewer on every Czech translation project — including projects created later. Adding a new source project therefore needs no per-project team setup: each language team can work on it right away.
 
-Each person has one role per language, and can hold different roles in different languages (for example Czech Reviewer and Slovak Translator). These roles primarily control **document assignment** and **project management** capabilities. Note that review and approval permissions are currently open to all users at the global level.
+Each person has one role per language, and can hold different roles in different languages (for example Czech Reviewer and Slovak Translator). These roles control **document assignment**, **project management**, **deploying** and editing the language's **AI instructions**. Note that review and approval permissions are currently open to all users at the global level.
 
-| Project Role        | Primary Purpose                                                                    |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| **Project Manager** | Assign documents to team members, manage the language team, set deadlines          |
-| **Reviewer**        | Designated reviewer for assigned translations                                      |
-| **Editor**          | Edit translations directly                                                         |
-| **Translator**      | Translate assigned documents                                                       |
+| Project Role        | Primary Purpose                                                                                          |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Project Manager** | Assign documents to team members, manage the language team, set deadlines, and everything an Editor does |
+| **Editor**          | Edit translations directly, deploy approved translations, edit the language's AI instructions            |
+| **Reviewer**        | Designated reviewer for assigned translations                                                            |
+| **Translator**      | Translate assigned documents                                                                             |
 
 Manage a language team from any translation project in that language, on its **Team** tab. Removing someone there removes their access to every project in that language.
 

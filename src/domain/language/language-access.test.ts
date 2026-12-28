@@ -102,17 +102,36 @@ describe('canAdministerLanguages', () => {
 });
 
 describe('canDeployLanguage', () => {
-  it('lets a manager publish their own language', () => {
-    assert.equal(canDeployLanguage(manager(HR.id), HR.id), true);
+  const member = (role: ProjectRole, languageId = HR.id) => ({ isAdmin: false, memberships: [{ languageId, role }] });
+
+  it('lets an editor and a manager publish their own language', () => {
+    for (const role of [ProjectRole.EDITOR, ProjectRole.PROJECT_MANAGER]) {
+      assert.equal(canDeployLanguage(member(role), HR.id), true, role);
+    }
   });
 
-  it('does not let them publish another language', () => {
-    assert.equal(canDeployLanguage(manager(HR.id), CS.id), false);
+  it('refuses a reviewer and a translator', () => {
+    for (const role of [ProjectRole.REVIEWER, ProjectRole.TRANSLATOR]) {
+      assert.equal(canDeployLanguage(member(role), HR.id), false, role);
+    }
   });
 
-  it('lets an admin publish any language, and everyone else none', () => {
-    assert.equal(canDeployLanguage({ kind: 'admin' }, CS.id), true);
-    assert.equal(canDeployLanguage({ kind: 'none' }, CS.id), false);
+  it('counts only the role held in that language', () => {
+    const access = {
+      isAdmin: false,
+      memberships: [
+        { languageId: HR.id, role: ProjectRole.EDITOR },
+        { languageId: CS.id, role: ProjectRole.TRANSLATOR },
+      ],
+    };
+
+    assert.equal(canDeployLanguage(access, HR.id), true);
+    assert.equal(canDeployLanguage(access, CS.id), false);
+    assert.equal(canDeployLanguage(access, DE.id), false);
+  });
+
+  it('lets an administrator publish any language', () => {
+    assert.equal(canDeployLanguage({ isAdmin: true, memberships: [] }, CS.id), true);
   });
 });
 
