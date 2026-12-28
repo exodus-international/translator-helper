@@ -39,13 +39,13 @@ export class ForbiddenError extends Error {
  */
 export async function orRefuse<Result>(
   check: Promise<Result>,
-  message: string | (() => Promise<string>),
+  refusal: string | (() => Promise<RefusedError>),
 ): Promise<Result> {
   try {
     return await check;
   } catch (error) {
     if (!(error instanceof ForbiddenError)) throw error;
-    throw new RefusedError(typeof message === 'string' ? message : await message());
+    throw typeof refusal === 'string' ? new RefusedError(refusal) : await refusal();
   }
 }
 

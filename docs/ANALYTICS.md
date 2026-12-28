@@ -34,7 +34,8 @@ How we track usage, and how to turn the raw events into insight in the PostHog U
   the Sentry user, and prints an `[Error]` line in the server log
   (`src/lib/request-error.ts`). A refusal the app explains to the person is not an
   issue: it prints a `[Refused]` line and goes to Sentry Logs, searchable by
-  `user.email` (`src/lib/return-refusals.ts`). Both places therefore hold personal data.
+  `user.email` (`src/lib/return-refusals.ts`). Contacts of other people in the
+  message are left out of the log (`RefusedError.logMessage`). Both places therefore hold personal data.
 
 ### Adding a new event
 1. Add the name to the `AnalyticsEvent` union in `src/lib/analytics.ts`.

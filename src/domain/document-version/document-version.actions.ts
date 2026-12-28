@@ -250,10 +250,12 @@ export async function submitForReviewAction(input: unknown) {
 }
 
 export async function deleteDocumentVersionAction(id: string) {
-  const { user } = await authorize('authenticated');
-  // The edit rule, and only drafts unless the caller manages the language.
-  await assertCanDeleteDocumentVersion(id, user);
-  return await deleteDocumentVersion(id);
+  return returnRefusals('deleteDocumentVersionAction', async () => {
+    const { user } = await authorize('authenticated');
+    // The edit rule, and only drafts unless the caller manages the language.
+    await assertCanDeleteDocumentVersion(id, user);
+    return await deleteDocumentVersion(id);
+  });
 }
 
 /**

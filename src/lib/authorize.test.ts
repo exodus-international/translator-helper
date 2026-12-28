@@ -342,7 +342,7 @@ describe('orRefuse', () => {
   it('rewords a denied permission as a refusal', async () => {
     const denied = () => Promise.reject(new ForbiddenError('Forbidden'));
     await assert.rejects(orRefuse(denied(), 'Ask your manager'), new RefusedError('Ask your manager'));
-    await assert.rejects(orRefuse(denied(), async () => 'Ask Jana'), new RefusedError('Ask Jana'));
+    await assert.rejects(orRefuse(denied(), async () => new RefusedError('Ask Jana')), new RefusedError('Ask Jana'));
   });
 
   it('passes a granted permission and any other error through', async () => {

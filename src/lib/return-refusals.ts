@@ -33,12 +33,13 @@ export function createRefusalLog(deps: RefusalLogDeps) {
    * every other error through. Every refusal is logged, thrown or returned.
    */
   async function returnRefusals<Result>(action: string, run: () => Promise<Result>): Promise<Result | Refusal> {
-    let result: Result | Refusal;
+    let result: Result;
     try {
       result = await run();
     } catch (error) {
       if (!(error instanceof RefusedError)) throw error;
-      result = refuse(error.message);
+      await logRefusal(action, error.logMessage);
+      return refuse(error.message);
     }
     if (isRefusal(result)) await logRefusal(action, result.refused.message);
     return result;

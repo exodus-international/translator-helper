@@ -1,5 +1,6 @@
 'use client';
 
+import { throwIfRefused, type Refusal } from '@/lib/action-refusal';
 import { actionErrorMessage } from '@/lib/action-error';
 import { RawEditorPane } from '@/components/raw-editor-panel';
 import {
@@ -53,10 +54,10 @@ import { toast } from 'sonner';
 export interface AudioTextPanelActions {
   load: (documentVersionId: string) => Promise<AudioTranscriptView | null>;
   /** `expectedOverride` is the stored SSML this tab was last shown, null when it was derived. */
-  save: (documentVersionId: string, ssml: string, expectedOverride: string | null) => Promise<AudioTranscriptWriteOutcome>;
-  reset: (documentVersionId: string, expectedOverride: string | null) => Promise<AudioTranscriptWriteOutcome>;
-  keep: (documentVersionId: string) => Promise<void>;
-  regenerate: (documentVersionId: string) => Promise<AudioGenerationOutcome>;
+  save: (documentVersionId: string, ssml: string, expectedOverride: string | null) => Promise<AudioTranscriptWriteOutcome | Refusal>;
+  reset: (documentVersionId: string, expectedOverride: string | null) => Promise<AudioTranscriptWriteOutcome | Refusal>;
+  keep: (documentVersionId: string) => Promise<void | Refusal>;
+  regenerate: (documentVersionId: string) => Promise<AudioGenerationOutcome | Refusal>;
 }
 
 const serverActions: AudioTextPanelActions = {
@@ -180,7 +181,7 @@ export function AudioTextPanel({
   const save = async ({ regenerate, expected = storedOverride }: { regenerate: boolean; expected?: string | null }) => {
     setSaving(true);
     try {
-      const outcome = await actions.save(documentVersionId, draft, expected);
+      const outcome = throwIfRefused(await actions.save(documentVersionId, draft, expected));
       if (outcome.status === 'conflict') {
         await handleConflict(outcome.current, 'save');
         return;
@@ -188,7 +189,7 @@ export function AudioTextPanel({
       capture('audio_transcript_edited', { regenerate });
 
       if (regenerate) {
-        const generation = await actions.regenerate(documentVersionId);
+        const generation = throwIfRefused(await actions.regenerate(documentVersionId));
         if (generation.status === 'failed') toast.error(generation.error);
         else if (generation.status === 'skipped') toast.warning('Saved, but this document gets no audio.');
         else toast.success('Saved. The audio is being generated from it.');
@@ -206,7 +207,7 @@ export function AudioTextPanel({
   const keep = async () => {
     setSaving(true);
     try {
-      await actions.keep(documentVersionId);
+      throwIfRefused(await actions.keep(documentVersionId));
       capture('audio_transcript_kept');
       toast.success('Keeping your audio text.');
       await load({ keepDraft: true });
@@ -241,7 +242,7 @@ export function AudioTextPanel({
     setConfirming(null);
     setSaving(true);
     try {
-      const outcome = await actions.reset(documentVersionId, storedOverride);
+      const outcome = throwIfRefused(await actions.reset(documentVersionId, storedOverride));
       if (outcome.status === 'conflict') {
         await handleConflict(outcome.current, 'reset');
         return;

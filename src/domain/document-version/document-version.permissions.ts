@@ -102,7 +102,10 @@ export function createVersionPermissions<Version extends PermissionVersion>(deps
   async function assertCanDeleteDocumentVersion(versionId: string, user: SessionUser) {
     const result = await assertCanEditDocumentVersion(versionId, user);
     if (!result.isSourceEnglish && !isDraftPhase(result.version.status)) {
-      await deps.authorize({ language: result.version.languageId, role: 'manager' });
+      await orRefuse(
+        deps.authorize({ language: result.version.languageId, role: 'manager' }),
+        "Only this language's manager or an administrator can delete a translation that has gone to review.",
+      );
     }
     return result;
   }

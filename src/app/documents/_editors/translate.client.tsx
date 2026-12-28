@@ -1,5 +1,6 @@
 'use client';
 
+import { throwIfRefused } from '@/lib/action-refusal';
 import { actionErrorMessage } from '@/lib/action-error';
 import { ActivityLog } from '@/components/activity-log';
 import { AudioStatus } from '@/components/audio-status';
@@ -314,7 +315,7 @@ function TranslateWorkflowActions({ user, targetLanguageId }: { user: SessionUse
     if (!targetVersion) return;
     setDeleting(true);
     try {
-      await deleteDocumentVersionAction(targetVersion.id);
+      throwIfRefused(await deleteDocumentVersionAction(targetVersion.id));
       capture('translation_deleted');
       toast.success('Translation version deleted successfully!');
       setTargetVersion(null);
