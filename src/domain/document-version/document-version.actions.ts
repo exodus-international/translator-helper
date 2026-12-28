@@ -2,7 +2,9 @@
 
 import { userBrief } from '@/domain/user/user.select';
 import prisma from '@/lib/db';
-import { authorize } from '@/lib/authorize';
+import { RefusedError } from '@/lib/action-refusal';
+import { logRefusal, returnRefusals } from '@/lib/return-refusals';
+import { ADMIN_WITHOUT_PROJECT, authorize, NOT_ON_TEAM, orRefuse } from '@/lib/authorize';
 import { DocumentStatus, Role } from '@/generated/prisma/enums';
 import { revalidatePath } from 'next/cache';
 import { isGitHubConfigured } from '@/lib/github-config';
@@ -159,22 +161,24 @@ export async function listVersionsForTranslationProjectAction(translationProject
 }
 
 export async function updateDocumentVersionAction(id: string, input: unknown) {
-  const { user } = await authorize('authenticated');
-  const validated = updateDocumentVersionSchema.parse(input);
+  return returnRefusals('updateDocumentVersionAction', async () => {
+    const { user } = await authorize('authenticated');
+    const validated = updateDocumentVersionSchema.parse(input);
 
-  // Language membership, and no edits once the text has passed review.
-  await assertCanEditDocumentVersionContent(id, user);
+    // Language membership, and no edits once the text has passed review.
+    await assertCanEditDocumentVersionContent(id, user);
 
-  const version = await updateDocumentVersion(id, validated.content, user.id);
+    const version = await updateDocumentVersion(id, validated.content, user.id);
 
-  // Log the activity (coalesce rapid edits within 5 minutes)
-  await coalesceEditLog({
-    documentVersionId: version.id,
-    userId: user.id,
-    details: { version: version.version },
+    // Log the activity (coalesce rapid edits within 5 minutes)
+    await coalesceEditLog({
+      documentVersionId: version.id,
+      userId: user.id,
+      details: { version: version.version },
+    });
+
+    return version;
   });
-
-  return version;
 }
 
 /**
@@ -183,57 +187,66 @@ export async function updateDocumentVersionAction(id: string, input: unknown) {
  * not block the document.
  */
 export async function submitForReviewAction(input: unknown) {
-  const { user } = await authorize('authenticated');
-  const validated = submitForReviewSchema.parse(input);
+  return returnRefusals('submitForReviewAction', async () => {
+    const { user } = await authorize('authenticated');
+    const validated = submitForReviewSchema.parse(input);
 
-  // Get existing version to check permissions
-  const existingVersion = await getDocumentVersionById(validated.versionId);
-  if (!existingVersion) {
-    throw new Error('Document version not found');
-  }
+    // Get existing version to check permissions
+    const existingVersion = await getDocumentVersionById(validated.versionId);
+    if (!existingVersion) {
+      throw new Error('Document version not found');
+    }
 
-  // Get document to find source project
-  const document = await getDocumentById(existingVersion.documentId);
-  if (!document || !document.sourceProject?.id) {
-    throw new Error('Document not found or not associated with a source project');
-  }
+    // Get document to find source project
+    const document = await getDocumentById(existingVersion.documentId);
+    if (!document || !document.sourceProject?.id) {
+      throw new Error('Document not found or not associated with a source project');
+    }
 
-  // Get translation project
-  const translationProject = await getTranslationProjectBySourceAndLanguage(
-    document.sourceProject.id,
-    existingVersion.languageId,
-  );
+    // Get translation project
+    const translationProject = await getTranslationProjectBySourceAndLanguage(
+      document.sourceProject.id,
+      existingVersion.languageId,
+    );
 
-  if (translationProject) {
-    await authorize({ project: translationProject.id, role: 'member' });
-  } else {
-    await authorize('admin');
-  }
+    if (translationProject) {
+      await orRefuse(authorize({ project: translationProject.id, role: 'member' }), NOT_ON_TEAM);
+    } else {
+      await orRefuse(authorize('admin'), ADMIN_WITHOUT_PROJECT);
+    }
 
-  validateTransition(existingVersion.status, DocumentStatus.PENDING_REVIEW);
+    try {
+      validateTransition(existingVersion.status, DocumentStatus.PENDING_REVIEW);
+    } catch (error) {
+      // Usually someone else submitted it after this page loaded.
+      const refusal = toStatusChangeRefusal(error, existingVersion.status);
+      if (refusal) return refusal;
+      throw error;
+    }
 
-  const version = await updateDocumentVersionStatus(
-    validated.versionId,
-    DocumentStatus.PENDING_REVIEW,
-    validated.reviewerId,
-  );
+    const version = await updateDocumentVersionStatus(
+      validated.versionId,
+      DocumentStatus.PENDING_REVIEW,
+      validated.reviewerId,
+    );
 
-  // Log the activity
-  await createActivityLog({
-    documentVersionId: version.id,
-    userId: user.id,
-    action: 'submitted_for_review',
-    details: { reviewerId: validated.reviewerId },
+    // Log the activity
+    await createActivityLog({
+      documentVersionId: version.id,
+      userId: user.id,
+      action: 'submitted_for_review',
+      details: { reviewerId: validated.reviewerId },
+    });
+
+    await notifyStatusChange({
+      versionId: version.id,
+      actorId: user.id,
+      from: existingVersion.status,
+      to: DocumentStatus.PENDING_REVIEW,
+    });
+
+    return version;
   });
-
-  await notifyStatusChange({
-    versionId: version.id,
-    actorId: user.id,
-    from: existingVersion.status,
-    to: DocumentStatus.PENDING_REVIEW,
-  });
-
-  return version;
 }
 
 export async function deleteDocumentVersionAction(id: string) {
@@ -296,8 +309,9 @@ export async function updateDocumentVersionStatusAction(
     // Someone else moved the version after this page loaded. Tell the client
     // where it is now instead of failing the request.
     const refusal = toStatusChangeRefusal(error, existingVersion.status);
-    if (refusal) return refusal;
-    throw error;
+    if (!refusal) throw error;
+    await logRefusal('updateDocumentVersionStatusAction', refusal.refused.message);
+    return refusal;
   }
 }
 
@@ -310,73 +324,75 @@ const startTranslation = createStartTranslation({
 });
 
 export async function assignDocumentVersionAction(input: unknown) {
-  const { user } = await authorize('authenticated');
-  const validated = createDocumentVersionSchema.parse(input);
+  return returnRefusals('assignDocumentVersionAction', async () => {
+    const { user } = await authorize('authenticated');
+    const validated = createDocumentVersionSchema.parse(input);
 
-  // Get document to find source project
-  const document = await getDocumentById(validated.documentId);
-  if (!document) {
-    throw new Error('Document not found');
-  }
-  if (!document.sourceProject?.id) {
-    throw new Error(
-      'This document is not associated with a source project. Please assign a source project to the document before translating it.',
-    );
-  }
-
-  // Get translation project, or create it if it doesn't exist
-  let translationProject = await getTranslationProjectBySourceAndLanguage(
-    document.sourceProject.id,
-    validated.languageId,
-  );
-
-  if (!translationProject) {
-    // Creating the project must not become a way to gain access to the language:
-    // check the caller's language assignment before anything is written.
-    if (user.role !== Role.ADMIN && !(await getUserRoleForLanguage(user.id, validated.languageId))) {
-      throw new Error('You are not assigned to this language');
+    // Get document to find source project
+    const document = await getDocumentById(validated.documentId);
+    if (!document) {
+      throw new Error('Document not found');
+    }
+    if (!document.sourceProject?.id) {
+      throw new Error(
+        'This document is not associated with a source project. Please assign a source project to the document before translating it.',
+      );
     }
 
-    // Auto-create the translation project if it doesn't exist
-    const sourceProject = await getSourceProjectById(document.sourceProject.id);
-    if (!sourceProject) {
-      throw new Error('Source project not found');
-    }
-
-    const language = await getLanguageById(validated.languageId);
-    if (!language) {
-      throw new Error('Language not found');
-    }
-
-    // Create translation project with a name like "{SourceProjectName} - {LanguageName}"
-    await createTranslationProject({
-      name: `${sourceProject.name} - ${language.name}`,
-      sourceProjectId: document.sourceProject.id,
-      languageId: validated.languageId,
-    });
-
-    // No membership is granted here: the caller's language assignment, checked
-    // above, already carries their role on every project in this language.
-
-    // Fetch the translation project again to get the full structure
-    translationProject = await getTranslationProjectBySourceAndLanguage(
+    // Get translation project, or create it if it doesn't exist
+    let translationProject = await getTranslationProjectBySourceAndLanguage(
       document.sourceProject.id,
       validated.languageId,
     );
-  }
 
-  // At this point, translationProject should never be null
-  if (!translationProject) {
-    throw new Error('Failed to create or retrieve translation project');
-  }
+    if (!translationProject) {
+      // Creating the project must not become a way to gain access to the language:
+      // check the caller's language assignment before anything is written.
+      if (user.role !== Role.ADMIN && !(await getUserRoleForLanguage(user.id, validated.languageId))) {
+        throw new RefusedError(NOT_ON_TEAM);
+      }
 
-  await authorize({ project: translationProject.id, role: 'translator' });
+      // Auto-create the translation project if it doesn't exist
+      const sourceProject = await getSourceProjectById(document.sourceProject.id);
+      if (!sourceProject) {
+        throw new Error('Source project not found');
+      }
 
-  return startTranslation({
-    documentId: validated.documentId,
-    languageId: validated.languageId,
-    content: validated.content || '',
-    actorId: user.id,
+      const language = await getLanguageById(validated.languageId);
+      if (!language) {
+        throw new Error('Language not found');
+      }
+
+      // Create translation project with a name like "{SourceProjectName} - {LanguageName}"
+      await createTranslationProject({
+        name: `${sourceProject.name} - ${language.name}`,
+        sourceProjectId: document.sourceProject.id,
+        languageId: validated.languageId,
+      });
+
+      // No membership is granted here: the caller's language assignment, checked
+      // above, already carries their role on every project in this language.
+
+      // Fetch the translation project again to get the full structure
+      translationProject = await getTranslationProjectBySourceAndLanguage(
+        document.sourceProject.id,
+        validated.languageId,
+      );
+    }
+
+    // At this point, translationProject should never be null
+    if (!translationProject) {
+      throw new Error('Failed to create or retrieve translation project');
+    }
+
+    await orRefuse(authorize({ project: translationProject.id, role: 'translator' }), NOT_ON_TEAM);
+
+    return startTranslation({
+      documentId: validated.documentId,
+      languageId: validated.languageId,
+      content: validated.content || '',
+      actorId: user.id,
+    });
   });
 }
 

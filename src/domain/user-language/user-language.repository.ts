@@ -131,6 +131,27 @@ export async function getProjectReviewers(translationProjectId: string) {
   });
 }
 
+/** The managers of a translation project's language: who to ask for a different role in it. Banned accounts are left out. */
+export async function getProjectManagers(translationProjectId: string) {
+  const managers = await prisma.userLanguage.findMany({
+    where: {
+      role: ProjectRole.PROJECT_MANAGER,
+      user: { banned: false },
+      language: {
+        translationProjects: {
+          some: { id: translationProjectId },
+        },
+      },
+    },
+    select: { user: { select: { name: true, email: true } } },
+    orderBy: {
+      user: { name: 'asc' },
+    },
+  });
+
+  return managers.map((manager) => manager.user);
+}
+
 export async function isUserProjectManagerForSourceProject(userId: string, sourceProjectId: string): Promise<boolean> {
   const match = await prisma.userLanguage.findFirst({
     where: {

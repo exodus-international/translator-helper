@@ -1,4 +1,5 @@
 import { DocumentStatus } from '@/generated/prisma/enums';
+import { RefusedError } from '@/lib/action-refusal';
 
 /**
  * Starting a translation: the "Start translation" control, apart from who
@@ -54,14 +55,14 @@ export function createStartTranslation<Version extends { language: { name: strin
       // The version carries the assignment: a translator set on it reserves
       // the document, an empty one leaves it open to the whole language team.
       if (existing.userId && existing.userId !== actorId) {
-        throw new Error('This document is assigned to another user');
+        throw new RefusedError('This document is assigned to another user');
       }
 
       if (existing.status === DocumentStatus.IN_PROGRESS) {
         if (existing.userId === actorId) {
           return existing;
         }
-        throw new Error('This translation is already assigned to another user');
+        throw new RefusedError('This translation is already assigned to another user');
       }
 
       const version = await deps.claimVersion(existing.id, actorId);

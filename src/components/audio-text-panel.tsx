@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { RawEditorPane } from '@/components/raw-editor-panel';
 import {
   AlertDialog,
@@ -133,7 +134,7 @@ export function AudioTextPanel({
       if (!keepDraft) setDraft(loaded?.ssml ?? '');
       if (loaded) latest.current.onStateChange?.(loaded.state);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load the audio text.');
+      setError(actionErrorMessage(cause, 'Could not load the audio text.'));
     } finally {
       setLoading(false);
     }
@@ -196,7 +197,7 @@ export function AudioTextPanel({
       }
       await load();
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : 'Could not save the audio text.');
+      toast.error(actionErrorMessage(cause, 'Could not save the audio text.'));
     } finally {
       setSaving(false);
     }
@@ -210,7 +211,7 @@ export function AudioTextPanel({
       toast.success('Keeping your audio text.');
       await load({ keepDraft: true });
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : 'Could not keep the audio text.');
+      toast.error(actionErrorMessage(cause, 'Could not keep the audio text.'));
     } finally {
       setSaving(false);
     }
@@ -249,7 +250,7 @@ export function AudioTextPanel({
       toast.success('Back to the audio text built from the document.');
       await load();
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : 'Could not reset the audio text.');
+      toast.error(actionErrorMessage(cause, 'Could not reset the audio text.'));
     } finally {
       setSaving(false);
     }

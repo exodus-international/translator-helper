@@ -1,34 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { z } from 'zod';
-import { isRefusal, refuse, RefusedError, returnRefusals } from './action-refusal';
-import { parseInput } from './validation';
+import { refuse, throwIfRefused } from './action-refusal';
 
-describe('returnRefusals', () => {
-  it('passes a result through', async () => {
-    assert.equal(await returnRefusals(async () => 'saved'), 'saved');
+describe('throwIfRefused', () => {
+  it('hands a result back unchanged', () => {
+    const result = { id: 'version-1' };
+    assert.equal(throwIfRefused(result), result);
   });
 
-  it('returns an expected "no" with its message', async () => {
-    const result = await returnRefusals(async () => {
-      throw new RefusedError('Already exists');
-    });
-    assert.deepEqual(result, refuse('Already exists'));
-  });
-
-  it('returns what was wrong with the input', async () => {
-    const result = await returnRefusals(async () => parseInput(z.object({ name: z.string().max(3, 'is too long') }), { name: 'Glory' }));
-    assert.ok(isRefusal(result));
-    assert.equal(result.refused.message, 'name: is too long');
-  });
-
-  it('lets every other error through, redirects included', async () => {
-    const redirect = Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;push;/login;307;' });
-    await assert.rejects(
-      returnRefusals(async () => {
-        throw redirect;
-      }),
-      redirect,
-    );
+  it('throws a refusal with its message, so a catch that shows errors shows the reason', () => {
+    assert.throws(() => throwIfRefused(refuse('Already exists')), { message: 'Already exists' });
   });
 });

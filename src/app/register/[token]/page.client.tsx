@@ -1,5 +1,7 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
+import { throwIfRefused } from '@/lib/action-refusal';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -51,12 +53,12 @@ export default function RegisterClient({ token, validation }: RegisterClientProp
     setLoading(true);
 
     try {
-      await registerWithInviteAction({ token, name, email, password });
+      throwIfRefused(await registerWithInviteAction({ token, name, email, password }));
       capture('user_registered', { via: 'invite' });
       router.push('/onboarding/profile');
     } catch (error: any) {
       console.error('Register error:', error);
-      toast.error(error.message || 'Failed to register');
+      toast.error(actionErrorMessage(error, 'Failed to register'));
     } finally {
       setLoading(false);
     }

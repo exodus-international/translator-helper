@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { DeleteConfirmDialog } from '@/components/admin-list-page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -110,7 +111,7 @@ export default function AnnouncementsClient({ announcements: initialAnnouncement
       resetForm();
     } catch (error) {
       console.error('Error saving announcement:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to save announcement');
+      toast.error(actionErrorMessage(error, 'Failed to save announcement'));
     } finally {
       setLoading(false);
     }
@@ -123,7 +124,7 @@ export default function AnnouncementsClient({ announcements: initialAnnouncement
       toast.success(updated.isActive ? 'Announcement activated' : 'Announcement deactivated');
     } catch (error) {
       console.error('Error toggling announcement:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to update announcement');
+      toast.error(actionErrorMessage(error, 'Failed to update announcement'));
     }
   };
 
@@ -134,7 +135,7 @@ export default function AnnouncementsClient({ announcements: initialAnnouncement
       toast.success('Announcement deleted');
     } catch (error) {
       console.error('Error deleting announcement:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to delete announcement');
+      toast.error(actionErrorMessage(error, 'Failed to delete announcement'));
     }
   };
 

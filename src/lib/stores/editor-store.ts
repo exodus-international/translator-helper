@@ -1,3 +1,4 @@
+import { actionErrorMessage } from '@/lib/action-error';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { createStore } from 'zustand';
 import type { SuggestionWithUser } from '@/domain/suggestion/suggestion.types';
@@ -27,7 +28,10 @@ import type { AudioTranscriptState } from '@/domain/audio/audio.types';
 import { DocumentStatus, SuggestionType } from '@/generated/prisma/enums';
 import type { AnalyticsEvent, AnalyticsProperties } from '@/lib/analytics';
 import { clearDraft, readDraft, writeDraft, type Draft, type DraftStorage } from './editor-draft';
-import { isRefusal } from '@/lib/action-refusal';
+import { isRefusal, throwIfRefused } from '@/lib/action-refusal';
+
+/** Stays until closed, so there is time to copy a manager's email out of it. */
+const STAYS_OPEN = { duration: Infinity, closeButton: true };
 
 /** Standard translation notes shown one toast each after an AI draft; the rest are counted. */
 const MAX_STANDARD_NOTICES = 3;
@@ -106,7 +110,7 @@ export interface EditorStoreDeps {
   getAudioTranscriptState: typeof getAudioTranscriptStateAction;
   notify: {
     success: (message: string) => void;
-    error: (message: string) => void;
+    error: (message: string, options?: { duration?: number; closeButton?: boolean }) => void;
     warning: (message: string) => void;
   };
   capture: (event: AnalyticsEvent, properties?: AnalyticsProperties) => void;
@@ -365,11 +369,11 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
 
       set(addLoading(get(), 'startTranslation'));
       try {
-        const version = await deps.assignDocumentVersion({
+        const version = throwIfRefused(await deps.assignDocumentVersion({
           documentId,
           languageId: targetLanguageId,
           content: '',
-        });
+        }));
         set({
           targetVersion: version,
           content: version.content ?? '',
@@ -380,7 +384,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
         track('translation_started');
       } catch (error: any) {
         set(removeLoading(get(), 'startTranslation'));
-        deps.notify.error(error.message || 'Failed to start translation');
+        deps.notify.error(actionErrorMessage(error, 'Failed to start translation'));
       }
     },
 
@@ -446,7 +450,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
         }
       } catch (error: any) {
         set(removeLoading(get(), 'aiTranslate'));
-        deps.notify.error(error.message || 'Failed to generate AI translation');
+        deps.notify.error(actionErrorMessage(error, 'Failed to generate AI translation'));
       }
     },
 
@@ -471,7 +475,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
 
         set(addLoading(get(), 'save'));
         try {
-          const updated = await deps.updateDocumentVersion(targetVersion.id, { content });
+          const updated = throwIfRefused(await deps.updateDocumentVersion(targetVersion.id, { content }));
           set({
             targetVersion: updated,
             savedContent: content,
@@ -493,7 +497,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
           deps.notify.error(
             isRedirectError(error)
               ? 'You were signed out. Your unsaved changes are kept in this tab and will be offered back after you sign in.'
-              : error.message || 'Failed to save translation',
+              : actionErrorMessage(error, 'Failed to save translation'),
           );
           throw error;
         }
@@ -519,13 +523,13 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
       const { sourceEditContent } = get();
       set(addLoading(get(), 'sourceSave'));
       try {
-        await deps.updateDocumentVersion(sourceVersionId, { content: sourceEditContent });
+        throwIfRefused(await deps.updateDocumentVersion(sourceVersionId, { content: sourceEditContent }));
         set(removeLoading(get(), 'sourceSave'));
         track('source_saved', { documentVersionId: sourceVersionId });
         deps.notify.success('Source document saved successfully!');
       } catch (error: any) {
         set(removeLoading(get(), 'sourceSave'));
-        deps.notify.error(error.message || 'Failed to save source document');
+        deps.notify.error(actionErrorMessage(error, 'Failed to save source document'));
       }
     },
 
@@ -539,7 +543,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
         deps.notify.success('Document deleted successfully!');
       } catch (error: any) {
         set(removeLoading(get(), 'deleteSource'));
-        deps.notify.error(error.message || 'Failed to delete document');
+        deps.notify.error(actionErrorMessage(error, 'Failed to delete document'));
       }
     },
 
@@ -586,7 +590,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
         await get().reloadSuggestions();
       } catch (error: any) {
         set(removeLoading(get(), 'applySuggestion'));
-        deps.notify.error(error.message || 'Failed to apply suggestion');
+        deps.notify.error(actionErrorMessage(error, 'Failed to apply suggestion'));
       }
     },
 
@@ -605,7 +609,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
         await get().reloadSuggestions();
       } catch (error: any) {
         set(removeLoading(get(), 'dismissSuggestion'));
-        deps.notify.error(error.message || 'Failed to dismiss suggestion');
+        deps.notify.error(actionErrorMessage(error, 'Failed to dismiss suggestion'));
       }
     },
 
@@ -614,7 +618,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
 
       set(addLoading(get(), 'reopenSuggestion'));
       try {
-        const result = await deps.reopenSuggestion({ suggestionId });
+        const result = throwIfRefused(await deps.reopenSuggestion({ suggestionId }));
         if (result.updatedVersion) {
           set({
             targetVersion: result.updatedVersion,
@@ -628,7 +632,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
         await get().reloadSuggestions();
       } catch (error: any) {
         set(removeLoading(get(), 'reopenSuggestion'));
-        deps.notify.error(error.message || 'Failed to reopen suggestion');
+        deps.notify.error(actionErrorMessage(error, 'Failed to reopen suggestion'));
       }
     },
 
@@ -639,7 +643,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
       // the stored text has to be the text the selection was made in.
       if (!(await flushPendingEdits(get))) return;
       try {
-        await deps.createSuggestion({
+        const result = await deps.createSuggestion({
           documentVersionId: targetVersion.id,
           startLine: data.range.startLine,
           startColumn: data.range.startColumn,
@@ -650,11 +654,15 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
           proposedText: data.proposedText,
           version: data.version,
         });
+        if (isRefusal(result)) {
+          deps.notify.error(result.refused.message, STAYS_OPEN);
+          return;
+        }
         track('suggestion_created', { type: data.type });
         deps.notify.success('Suggestion created!');
         await get().reloadSuggestions();
       } catch (error: any) {
-        deps.notify.error(error.message || 'Failed to create suggestion');
+        deps.notify.error(actionErrorMessage(error, 'Failed to create suggestion'));
       }
     },
 
@@ -662,7 +670,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
       const { targetVersion } = get();
       if (!targetVersion) return;
       try {
-        await deps.createSuggestion({
+        const result = await deps.createSuggestion({
           documentVersionId: targetVersion.id,
           startLine: null,
           startColumn: null,
@@ -672,21 +680,25 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
           comment,
           version: targetVersion.version ?? 1,
         });
+        if (isRefusal(result)) {
+          deps.notify.error(result.refused.message, STAYS_OPEN);
+          return;
+        }
         track('general_thread_created');
         deps.notify.success('Comment added!');
         await get().reloadSuggestions();
       } catch (error: any) {
-        deps.notify.error(error.message || 'Failed to create comment');
+        deps.notify.error(actionErrorMessage(error, 'Failed to create comment'));
       }
     },
 
     replySuggestion: async (suggestionId, content) => {
       try {
-        await deps.createSuggestionReply({ suggestionId, content });
+        throwIfRefused(await deps.createSuggestionReply({ suggestionId, content }));
         track('suggestion_replied', { suggestionId });
         await get().reloadSuggestions();
       } catch (error: any) {
-        deps.notify.error(error.message || 'Failed to post reply');
+        deps.notify.error(actionErrorMessage(error, 'Failed to post reply'));
       }
     },
 
@@ -725,10 +737,20 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
 
       set(addLoading(get(), 'submitForReview'));
       try {
-        await deps.submitForReview({
+        const result = await deps.submitForReview({
           versionId: targetVersion.id,
           ...(reviewerId ? { reviewerId } : {}),
         });
+        if (isRefusal(result)) {
+          // A stale page: show where the version is now, so it is not submitted again.
+          const status = 'currentStatus' in result.refused ? result.refused.currentStatus : null;
+          set({
+            ...(status ? { dialog: { type: 'closed' as const }, targetVersion: { ...targetVersion, status } } : {}),
+            ...removeLoading(get(), 'submitForReview'),
+          });
+          deps.notify.error(result.refused.message);
+          return;
+        }
         set({
           dialog: { type: 'closed' },
           targetVersion: { ...targetVersion, status: DocumentStatus.PENDING_REVIEW },
@@ -738,7 +760,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
         deps.notify.success('Submitted for review!');
       } catch (error: any) {
         set(removeLoading(get(), 'submitForReview'));
-        deps.notify.error(error.message || 'Failed to submit for review');
+        deps.notify.error(actionErrorMessage(error, 'Failed to submit for review'));
       }
     },
 
@@ -785,7 +807,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
         deps.notify.success('Translator assigned!');
       } catch (error: any) {
         set(removeLoading(get(), 'assignTranslator'));
-        deps.notify.error(error.message || 'Failed to assign translator');
+        deps.notify.error(actionErrorMessage(error, 'Failed to assign translator'));
       }
     },
 
@@ -800,7 +822,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
         track('translator_unassigned');
         deps.notify.success('Translator unassigned');
       } catch (error: any) {
-        deps.notify.error(error.message || 'Failed to unassign translator');
+        deps.notify.error(actionErrorMessage(error, 'Failed to unassign translator'));
       }
     },
 
@@ -839,7 +861,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
         deps.notify.success('Reviewer assigned!');
       } catch (error: any) {
         set(removeLoading(get(), 'assignReviewer'));
-        deps.notify.error(error.message || 'Failed to assign reviewer');
+        deps.notify.error(actionErrorMessage(error, 'Failed to assign reviewer'));
       }
     },
 
@@ -852,7 +874,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
         track('reviewer_unassigned');
         deps.notify.success('Reviewer unassigned');
       } catch (error: any) {
-        deps.notify.error(error.message || 'Failed to unassign reviewer');
+        deps.notify.error(actionErrorMessage(error, 'Failed to unassign reviewer'));
       }
     },
 
@@ -886,7 +908,7 @@ export function createEditorStore(config: EditorStoreConfig, deps: EditorStoreDe
         deps.notify.success(deadline ? 'Deadline set' : 'Deadline cleared');
       } catch (error: any) {
         set(removeLoading(get(), 'setDeadline'));
-        deps.notify.error(error.message || 'Failed to set the deadline');
+        deps.notify.error(actionErrorMessage(error, 'Failed to set the deadline'));
       }
     },
 

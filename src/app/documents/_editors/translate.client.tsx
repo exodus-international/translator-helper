@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { ActivityLog } from '@/components/activity-log';
 import { AudioStatus } from '@/components/audio-status';
 import { DocumentEditor } from '@/components/document-editor';
@@ -320,7 +321,7 @@ function TranslateWorkflowActions({ user, targetLanguageId }: { user: SessionUse
       setContent('');
       router.push('/documents');
     } catch (error: any) {
-      toast.error(error.message || 'Failed to delete translation');
+      toast.error(actionErrorMessage(error, 'Failed to delete translation'));
     } finally {
       setDeleting(false);
     }

@@ -1,5 +1,6 @@
 'use server';
 
+import { returnRefusals } from '@/lib/return-refusals';
 import { authorize } from '@/lib/authorize';
 import { Role } from '@/generated/prisma/enums';
 import { canManageSourceProject } from '@/lib/permissions';
@@ -66,61 +67,65 @@ export async function getSourceProjectBySlugAction(slug: string) {
 }
 
 export async function createSourceProjectAction(input: unknown) {
-  // Creating a source project fans out a translation project into every
-  // language, so it is the same decision as deleting one: an administrator's.
-  await authorize('can:manage-folders');
+  return returnRefusals('createSourceProjectAction', async () => {
+    // Creating a source project fans out a translation project into every
+    // language, so it is the same decision as deleting one: an administrator's.
+    await authorize('can:manage-folders');
 
-  const validated = createSourceProjectSchema.parse(input);
-  const sourceProject = await createSourceProject({
-    name: validated.name,
-    description: validated.description,
-    slug: validated.slug,
-    repositoryDirectory: validated.repositoryDirectory,
-    acronym: validated.acronym,
-  }).catch(rethrowUniqueViolation);
+    const validated = createSourceProjectSchema.parse(input);
+    const sourceProject = await createSourceProject({
+      name: validated.name,
+      description: validated.description,
+      slug: validated.slug,
+      repositoryDirectory: validated.repositoryDirectory,
+      acronym: validated.acronym,
+    }).catch(rethrowUniqueViolation);
 
-  // Auto-create translation projects for all target languages (excluding English)
-  const targetLanguages = await listTargetLanguages();
+    // Auto-create translation projects for all target languages (excluding English)
+    const targetLanguages = await listTargetLanguages();
 
-  for (const language of targetLanguages) {
-    await createTranslationProject({
-      name: `${sourceProject.name} - ${language.name}`,
-      sourceProjectId: sourceProject.id,
-      languageId: language.id,
-    });
-  }
+    for (const language of targetLanguages) {
+      await createTranslationProject({
+        name: `${sourceProject.name} - ${language.name}`,
+        sourceProjectId: sourceProject.id,
+        languageId: language.id,
+      });
+    }
 
-  return sourceProject;
+    return sourceProject;
+  });
 }
 
 export async function updateSourceProjectAction(id: string, input: unknown) {
-  const { user } = await authorize('authenticated');
+  return returnRefusals('updateSourceProjectAction', async () => {
+    const { user } = await authorize('authenticated');
 
-  const validated = updateSourceProjectSchema.parse(input);
+    const validated = updateSourceProjectSchema.parse(input);
 
-  // Check permissions: admins can update anything, project managers can only update status
-  if (user.role !== Role.ADMIN) {
-    // If not an admin, check if user is a project manager for this source project
-    const canManage = await canManageSourceProject(user, id);
-    if (!canManage) {
-      throw new Error('Forbidden: Only deployers and project managers can manage source projects');
+    // Check permissions: admins can update anything, project managers can only update status
+    if (user.role !== Role.ADMIN) {
+      // If not an admin, check if user is a project manager for this source project
+      const canManage = await canManageSourceProject(user, id);
+      if (!canManage) {
+        throw new Error('Forbidden: Only deployers and project managers can manage source projects');
+      }
+
+      // Project managers can only update status; every other field is shared by all languages
+      if (updatesAdminOnlyFields(validated)) {
+        throw new Error('Forbidden: Project managers can only update project status');
+      }
     }
 
-    // Project managers can only update status; every other field is shared by all languages
-    if (updatesAdminOnlyFields(validated)) {
-      throw new Error('Forbidden: Project managers can only update project status');
-    }
-  }
-
-  return await updateSourceProject(id, {
-    name: validated.name,
-    description: validated.description,
-    slug: validated.slug,
-    repositoryDirectory: validated.repositoryDirectory,
-    acronym: validated.acronym,
-    status: validated.status,
-    audioDocumentTypes: validated.audioDocumentTypes,
-  }).catch(rethrowUniqueViolation);
+    return await updateSourceProject(id, {
+      name: validated.name,
+      description: validated.description,
+      slug: validated.slug,
+      repositoryDirectory: validated.repositoryDirectory,
+      acronym: validated.acronym,
+      status: validated.status,
+      audioDocumentTypes: validated.audioDocumentTypes,
+    }).catch(rethrowUniqueViolation);
+  });
 }
 
 export async function deleteSourceProjectAction(id: string) {

@@ -58,7 +58,7 @@ describe('planSuggestionApplication', () => {
   });
 
   it('refuses a range past the end of the text as it is now', () => {
-    assert.throws(() => planSuggestionApplication({ ...change, startLine: 4, endLine: 4 }, content), /out of bounds/);
+    assert.throws(() => planSuggestionApplication({ ...change, startLine: 4, endLine: 4 }, content), /has changed since/);
   });
 });
 

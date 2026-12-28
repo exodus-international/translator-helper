@@ -1,4 +1,5 @@
 import { ProjectRole, Role } from '@/generated/prisma/enums';
+import { RefusedError } from './action-refusal';
 import { requireUser, type SessionUser } from './session';
 import { getUserRoleForLanguage, getUserRolesInProject } from '@/domain/user-language/user-language.repository';
 // ─── Types ───────────────────────────────────────────────────
@@ -31,6 +32,27 @@ interface AuthResult {
 export class ForbiddenError extends Error {
   override name = 'ForbiddenError';
 }
+
+/**
+ * Rewords a denied permission for the person who asked. Inside `returnRefusals`
+ * the message reaches them; any other error passes through unchanged.
+ */
+export async function orRefuse<Result>(
+  check: Promise<Result>,
+  message: string | (() => Promise<string>),
+): Promise<Result> {
+  try {
+    return await check;
+  } catch (error) {
+    if (!(error instanceof ForbiddenError)) throw error;
+    throw new RefusedError(typeof message === 'string' ? message : await message());
+  }
+}
+
+/** For a permission every role on the language has, so a denial means the person is not on its team. */
+export const NOT_ON_TEAM = "You are not on this language's team. Ask the language's manager to add you.";
+export const ADMIN_WITHOUT_PROJECT =
+  'This document has no translation project in this language, so only an administrator can do this.';
 
 // ─── Role hierarchy ──────────────────────────────────────────
 

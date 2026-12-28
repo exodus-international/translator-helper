@@ -1,5 +1,7 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
+import { throwIfRefused } from '@/lib/action-refusal';
 import ProjectKanbanBoard from '@/components/project-kanban-board';
 import ProjectStatisticsTab from '@/components/project-statistics-tab';
 import ProjectTeamTab from '@/components/project-team-tab';
@@ -145,13 +147,13 @@ export default function ProjectDetailClient({
 
     setSettingsSaving(true);
     try {
-      await updateSourceProjectAction(sourceProject.id, {
+      throwIfRefused(await updateSourceProjectAction(sourceProject.id, {
         name: settingsName,
         description: settingsDescription || null,
         slug: settingsSlug.trim(),
         repositoryDirectory: settingsDeployToGithub ? settingsRepositoryDirectory.trim() : null,
         acronym: settingsAcronym.trim() || null,
-      });
+      }));
       capture('project_settings_saved');
       toast.success('Project settings saved');
       // The slug is in the URL of the page being looked at, so a rename has to
@@ -163,7 +165,7 @@ export default function ProjectDetailClient({
       router.refresh();
     } catch (error: any) {
       console.error('Error saving settings:', error);
-      toast.error(error.message || 'Failed to save settings');
+      toast.error(actionErrorMessage(error, 'Failed to save settings'));
     } finally {
       setSettingsSaving(false);
     }
@@ -172,13 +174,13 @@ export default function ProjectDetailClient({
   const handleToggleStatus = async () => {
     const newStatus = sourceProject.status === 'ACTIVE' ? 'COMPLETE' : 'ACTIVE';
     try {
-      await updateSourceProjectAction(sourceProject.id, { status: newStatus });
+      throwIfRefused(await updateSourceProjectAction(sourceProject.id, { status: newStatus }));
       capture('source_project_status_toggled', { status: newStatus === 'COMPLETE' ? 'complete' : 'active' });
       toast.success(newStatus === 'COMPLETE' ? 'Project marked as complete' : 'Project marked as active');
       router.refresh();
     } catch (error: any) {
       console.error('Error updating status:', error);
-      toast.error(error.message || 'Failed to update status');
+      toast.error(actionErrorMessage(error, 'Failed to update status'));
     }
   };
 

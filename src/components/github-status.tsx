@@ -1,5 +1,7 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
+import { throwIfRefused } from '@/lib/action-refusal';
 import type * as React from 'react';
 import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/card';
@@ -73,7 +75,7 @@ export function GitHubStatus({ documentVersionId, isDeployed, compact = false, f
   const handleRetry = async () => {
     setRetrying(true);
     try {
-      const { merge } = await deployToGitHubAction(documentVersionId);
+      const { merge } = throwIfRefused(await deployToGitHubAction(documentVersionId));
       capture('github_deploy_retried');
       if (merge && !merge.merged) {
         toast.error(`GitHub PR opened but not merged: ${merge.reason}`);
@@ -83,7 +85,7 @@ export function GitHubStatus({ documentVersionId, isDeployed, compact = false, f
       await loadCommits();
     } catch (error: any) {
       console.error('GitHub retry failed:', error);
-      toast.error(error.message || 'GitHub deploy failed');
+      toast.error(actionErrorMessage(error, 'GitHub deploy failed'));
     } finally {
       setRetrying(false);
     }

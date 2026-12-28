@@ -1,3 +1,4 @@
+import { actionErrorMessage } from '@/lib/action-error';
 import * as React from 'react';
 
 /** Long enough that typing a word is one save, short enough to feel automatic. */
@@ -74,7 +75,7 @@ export function useAutosave<T>({
         if (JSON.stringify(valueRef.current) === json) setStatus('saved');
       } catch (error) {
         setStatus('failed');
-        setProblem(error instanceof Error ? error.message : 'The save failed');
+        setProblem(actionErrorMessage(error, 'The save failed'));
       }
     }, skipWait.current ? 0 : delay);
     skipWait.current = false;
