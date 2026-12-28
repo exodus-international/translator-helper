@@ -1,5 +1,7 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
+import { throwIfRefused } from '@/lib/action-refusal';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/page-header';
 import { Card } from '@/components/ui/card';
@@ -71,9 +73,9 @@ export default function EditDocumentClient({ document, sourceVersion, sourceProj
 
       // Update source version content if we have one
       if (sourceVersion) {
-        await updateDocumentVersionAction(sourceVersion.id, {
+        throwIfRefused(await updateDocumentVersionAction(sourceVersion.id, {
           content,
-        });
+        }));
       }
 
       capture('document_updated', { document_id: document.id });
@@ -83,7 +85,7 @@ export default function EditDocumentClient({ document, sourceVersion, sourceProj
       router.refresh();
     } catch (error: any) {
       console.error('Error updating document:', error);
-      toast.error(error.message || 'Failed to update document');
+      toast.error(actionErrorMessage(error, 'Failed to update document'));
     } finally {
       setLoading(false);
     }

@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -61,7 +62,7 @@ export default function LanguagesIndexClient({
       setBranchName('');
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to add the language');
+      toast.error(actionErrorMessage(error, 'Failed to add the language'));
     } finally {
       setCreating(false);
     }

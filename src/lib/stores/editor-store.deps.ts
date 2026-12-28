@@ -51,7 +51,7 @@ export const editorStoreDeps: EditorStoreDeps = {
   getAudioTranscriptState: getAudioTranscriptStateAction,
   notify: {
     success: (message) => toast.success(message),
-    error: (message) => toast.error(message),
+    error: (message, options) => toast.error(message, options),
     warning: (message) => toast.warning(message),
   },
   capture,

@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import Link from 'next/link';
 import { UserAvatar } from '@/components/user-avatar';
 import { DataTable } from '@/components/data-table/data-table';
@@ -286,7 +287,7 @@ export default function UsersClient({
       toast.success('User role updated successfully');
     } catch (error: any) {
       console.error('Error updating role:', error);
-      toast.error(error.message || 'Failed to update user role');
+      toast.error(actionErrorMessage(error, 'Failed to update user role'));
     } finally {
       setLoading(false);
     }
@@ -300,7 +301,7 @@ export default function UsersClient({
       capture('user_banned');
       toast.success('User banned');
     } catch (error: any) {
-      toast.error(error.message || 'Failed to ban user');
+      toast.error(actionErrorMessage(error, 'Failed to ban user'));
     } finally {
       setLoading(false);
     }
@@ -314,7 +315,7 @@ export default function UsersClient({
       capture('user_unbanned');
       toast.success('User unbanned');
     } catch (error: any) {
-      toast.error(error.message || 'Failed to unban user');
+      toast.error(actionErrorMessage(error, 'Failed to unban user'));
     } finally {
       setLoading(false);
     }
@@ -342,7 +343,7 @@ export default function UsersClient({
       setSelectedRole('');
     } catch (error: any) {
       console.error('Error updating role:', error);
-      toast.error(error.message || 'Failed to update user role');
+      toast.error(actionErrorMessage(error, 'Failed to update user role'));
     } finally {
       setLoading(false);
     }
@@ -379,7 +380,7 @@ export default function UsersClient({
       setNewPassword('');
       setConfirmPassword('');
     } catch (error: any) {
-      toast.error(error.message || 'Failed to reset password');
+      toast.error(actionErrorMessage(error, 'Failed to reset password'));
     } finally {
       setLoading(false);
     }
@@ -440,7 +441,7 @@ export default function UsersClient({
       setProfileDialogOpen(false);
       setProfileUser(null);
     } catch (error: any) {
-      toast.error(error.message || 'Failed to update profile');
+      toast.error(actionErrorMessage(error, 'Failed to update profile'));
     } finally {
       setLoading(false);
     }
@@ -472,7 +473,7 @@ export default function UsersClient({
       toast.success('Invitation created');
     } catch (error: any) {
       console.error('Error creating invitation:', error);
-      toast.error(error.message || 'Failed to create invitation');
+      toast.error(actionErrorMessage(error, 'Failed to create invitation'));
     } finally {
       setLoading(false);
     }
@@ -495,7 +496,7 @@ export default function UsersClient({
       toast.success('Invitation revoked');
     } catch (error: any) {
       console.error('Error revoking invitation:', error);
-      toast.error(error.message || 'Failed to revoke invitation');
+      toast.error(actionErrorMessage(error, 'Failed to revoke invitation'));
     } finally {
       setLoading(false);
     }

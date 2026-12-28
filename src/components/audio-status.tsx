@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { SidebarSection } from '@/components/sidebar-section';
@@ -138,7 +139,7 @@ export function AudioStatus({
       }
       await load();
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'Could not start audio generation');
+      toast.error(actionErrorMessage(error, 'Could not start audio generation'));
     } finally {
       setRegenerating(false);
     }

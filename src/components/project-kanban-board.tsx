@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -331,7 +332,7 @@ export default function ProjectKanbanBoard({
       setAssignDialogOpen(false);
       await loadDocuments();
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to update assignment';
+      const message = actionErrorMessage(error, 'Failed to update assignment');
       toast.error(message);
     } finally {
       setAssignSaving(false);

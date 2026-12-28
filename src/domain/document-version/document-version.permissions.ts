@@ -1,4 +1,5 @@
-import { authorize } from '@/lib/authorize';
+import { RefusedError } from '@/lib/action-refusal';
+import { authorize, NOT_ON_TEAM, orRefuse } from '@/lib/authorize';
 import type { SessionUser } from '@/lib/session';
 import { DocumentStatus, Role } from '@/generated/prisma/enums';
 import { isDraftPhase } from '@/lib/document-status';
@@ -69,11 +70,11 @@ export function createVersionPermissions<Version extends PermissionVersion>(deps
 
     const translationProject = await deps.getTranslationProject(document.sourceProject.id, version.languageId);
     if (translationProject) {
-      await deps.authorize({ project: translationProject.id, role: 'translator' });
+      await orRefuse(deps.authorize({ project: translationProject.id, role: 'translator' }), NOT_ON_TEAM);
     } else {
       // No project row yet: a language assignment carries the same role on
       // every project in the language, so ask it directly.
-      await deps.authorize({ language: version.languageId, role: 'translator' });
+      await orRefuse(deps.authorize({ language: version.languageId, role: 'translator' }), NOT_ON_TEAM);
     }
 
     return { version, language, isSourceEnglish };
@@ -88,7 +89,7 @@ export function createVersionPermissions<Version extends PermissionVersion>(deps
   async function assertCanEditDocumentVersionContent(versionId: string, user: SessionUser) {
     const result = await assertCanEditDocumentVersion(versionId, user);
     if (!result.isSourceEnglish && user.role !== Role.ADMIN && isReviewedStatus(result.version.status)) {
-      throw new Error('This version has been approved. Move it back to review before editing it.');
+      throw new RefusedError('This version has been approved. Move it back to review before editing it.');
     }
     return result;
   }

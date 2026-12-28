@@ -1,5 +1,7 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
+import { throwIfRefused } from '@/lib/action-refusal';
 import { useActiveLanguage } from '@/components/analytics-project-group';
 import { AnnouncementBanner, AnnouncementBannerData } from '@/components/announcement-banner';
 import { AnnouncementModal, AnnouncementModalData } from '@/components/announcement-modal';
@@ -386,7 +388,7 @@ export default function DashboardClient({
     e.preventDefault();
     setCreateLoading(true);
     try {
-      await createSourceProjectAction(toCreateProjectInput(newProject));
+      throwIfRefused(await createSourceProjectAction(toCreateProjectInput(newProject)));
       capture('source_project_created', { location: 'dashboard' });
       toast.success('Project created');
       setCreateDialogOpen(false);
@@ -394,7 +396,7 @@ export default function DashboardClient({
       router.refresh();
     } catch (error) {
       console.error('Error creating project:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to create project');
+      toast.error(actionErrorMessage(error, 'Failed to create project'));
     } finally {
       setCreateLoading(false);
     }

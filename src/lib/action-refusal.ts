@@ -27,12 +27,11 @@ export function isRefusal(value: unknown): value is Refusal {
  */
 export class RefusedError extends Error {}
 
-/** Runs an action's work, returning a `RefusedError` as a refusal and letting every other error through. */
-export async function returnRefusals<Result>(run: () => Promise<Result>): Promise<Result | Refusal> {
-  try {
-    return await run();
-  } catch (error) {
-    if (error instanceof RefusedError) return refuse(error.message);
-    throw error;
-  }
+/**
+ * For a caller that already shows what it catches: a refusal is thrown with its
+ * message, and anything else is handed back.
+ */
+export function throwIfRefused<Result>(result: Result): Exclude<Result, Refusal> {
+  if (isRefusal(result)) throw new RefusedError(result.refused.message);
+  return result as Exclude<Result, Refusal>;
 }

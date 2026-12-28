@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -38,7 +39,7 @@ export default function LoginClient({ next = '/dashboard' }: { next?: string }) 
       }
     } catch (error: any) {
       console.error('Login error:', error);
-      toast.error(error.message || 'Failed to login');
+      toast.error(actionErrorMessage(error, 'Failed to login'));
     } finally {
       setLoading(false);
     }

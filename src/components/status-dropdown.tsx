@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DOCUMENT_STATUS_SEQUENCE, getDocumentStatusConfig } from '@/constants/document-status';
@@ -188,7 +189,7 @@ export function StatusDropdown({
       }
     } catch (error: any) {
       console.error('Error updating status:', error);
-      toast.error(error.message || 'Failed to update status');
+      toast.error(actionErrorMessage(error, 'Failed to update status'));
     } finally {
       releaseTransition(versionId);
     }

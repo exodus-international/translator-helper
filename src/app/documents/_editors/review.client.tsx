@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { ActivityLog } from '@/components/activity-log';
 import { cn } from '@/lib/utils';
 import { AudioStatus } from '@/components/audio-status';
@@ -11,7 +12,7 @@ import { updateDocumentVersionAction } from '@/domain/document-version/document-
 import { toggleDocumentLabelAction } from '@/domain/document/document.actions';
 import { editSuggestionAction } from '@/domain/suggestion/suggestion.actions';
 import { capture } from '@/lib/analytics';
-import { isRefusal } from '@/lib/action-refusal';
+import { isRefusal, throwIfRefused } from '@/lib/action-refusal';
 import { useActiveLanguage, useAnalyticsProjectGroup } from '@/components/analytics-project-group';
 import { ScriptureProvider } from '@/components/editor/scripture-context';
 import { StandardProvider } from '@/components/editor/standard-context';
@@ -116,7 +117,7 @@ export default function ReviewClient({
               capture('suggestion_edited');
               toast.success('Suggestion updated!');
             } catch (error: any) {
-              toast.error(error.message || 'Failed to edit suggestion');
+              toast.error(actionErrorMessage(error, 'Failed to edit suggestion'));
             }
           }}
           hideDetails
@@ -203,7 +204,7 @@ function ReviewWorkflowActions({ document }: { document: any }) {
       toast.success(isOn ? 'Waiting for final approve label added' : 'Waiting for final approve label removed');
       router.refresh();
     } catch (error: any) {
-      toast.error(error.message || 'Failed to toggle label');
+      toast.error(actionErrorMessage(error, 'Failed to toggle label'));
     } finally {
       setLabelLoading(false);
     }
@@ -258,13 +259,13 @@ function ReviewEditActions({ exitEditMode }: { exitEditMode: () => void }) {
     if (!targetVersion) return;
     setLoading(true);
     try {
-      const updated = await updateDocumentVersionAction(targetVersion.id, { content });
+      const updated = throwIfRefused(await updateDocumentVersionAction(targetVersion.id, { content }));
       setTargetVersion(updated);
       capture('translation_saved', { context: 'review_edit' });
       toast.success('Changes saved successfully!');
       exitEditMode();
     } catch (error: any) {
-      toast.error(error.message || 'Failed to save changes');
+      toast.error(actionErrorMessage(error, 'Failed to save changes'));
     } finally {
       setLoading(false);
     }

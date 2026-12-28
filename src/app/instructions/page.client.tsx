@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -73,7 +74,7 @@ export default function InstructionsClient({
       toast.success(`${language.name} instructions saved`);
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to save the instructions');
+      toast.error(actionErrorMessage(error, 'Failed to save the instructions'));
     } finally {
       setSaving(false);
     }

@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -101,7 +102,7 @@ export default function TranslationProjectClient({
       toast.success('Document assigned!');
     } catch (error: any) {
       console.error('Error assigning document:', error);
-      toast.error(error.message || 'Failed to assign document');
+      toast.error(actionErrorMessage(error, 'Failed to assign document'));
     } finally {
       setLoading(false);
     }
@@ -119,7 +120,7 @@ export default function TranslationProjectClient({
       toast.success('Assignment cleared');
     } catch (error: any) {
       console.error('Error clearing assignment:', error);
-      toast.error(error.message || 'Failed to clear assignment');
+      toast.error(actionErrorMessage(error, 'Failed to clear assignment'));
     } finally {
       setLoading(false);
     }

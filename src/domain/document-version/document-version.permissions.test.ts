@@ -72,17 +72,17 @@ describe('assertCanEditDocumentVersion', () => {
 
   it('refuses someone who is not on the language', async () => {
     const { assertCanEditDocumentVersion, user } = setup();
-    await assert.rejects(assertCanEditDocumentVersion('version-1', user), /Forbidden/);
+    await assert.rejects(assertCanEditDocumentVersion('version-1', user), /not on this language's team/);
   });
 
   it('refuses the last editor once they are removed from the language', async () => {
     const { assertCanEditDocumentVersion, user } = setup({ versionUserId: translator.id, languageRole: null });
-    await assert.rejects(assertCanEditDocumentVersion('version-1', user), /Forbidden/);
+    await assert.rejects(assertCanEditDocumentVersion('version-1', user), /not on this language's team/);
   });
 
   it('checks the language itself when no translation project exists', async () => {
     const outsider = setup({ translationProject: false });
-    await assert.rejects(outsider.assertCanEditDocumentVersion('version-1', outsider.user), /Forbidden/);
+    await assert.rejects(outsider.assertCanEditDocumentVersion('version-1', outsider.user), /not on this language's team/);
     assert.deepEqual(outsider.asked, [{ language: 'lang-1', role: 'translator' }]);
 
     const member = setup({ translationProject: false, languageRole: ProjectRole.TRANSLATOR });
@@ -136,7 +136,7 @@ describe('assertCanEditDocumentVersionContent', () => {
 
   it('still applies the membership rule before the status rule', async () => {
     const { assertCanEditDocumentVersionContent, user } = setup({ status: DocumentStatus.IN_PROGRESS });
-    await assert.rejects(assertCanEditDocumentVersionContent('version-1', user), /Forbidden/);
+    await assert.rejects(assertCanEditDocumentVersionContent('version-1', user), /not on this language's team/);
   });
 
   it('lets an administrator edit at any status', async () => {
@@ -167,7 +167,7 @@ describe('assertCanDeleteDocumentVersion', () => {
 
   it('refuses anyone who is not on the language, even for a draft', async () => {
     const { assertCanDeleteDocumentVersion, user } = setup({ status: DocumentStatus.PENDING_TRANSLATION });
-    await assert.rejects(assertCanDeleteDocumentVersion('version-1', user), /Forbidden/);
+    await assert.rejects(assertCanDeleteDocumentVersion('version-1', user), /not on this language's team/);
   });
 
   it('refuses a translator or reviewer once the version is in review or later', async () => {

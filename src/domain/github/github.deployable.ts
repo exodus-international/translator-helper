@@ -1,4 +1,5 @@
 import { DocumentStatus } from '@/generated/prisma/enums';
+import { RefusedError } from '@/lib/action-refusal';
 
 /**
  * The statuses a version may be published to GitHub from. Only reviewed text
@@ -14,6 +15,6 @@ export function isDeployableStatus(status: DocumentStatus): boolean {
 
 export function assertDeployableStatus(status: DocumentStatus): void {
   if (!isDeployableStatus(status)) {
-    throw new Error(`Only approved translations can be deployed. This version is ${status}.`);
+    throw new RefusedError(`Only approved translations can be deployed. This version is ${status}.`);
   }
 }
