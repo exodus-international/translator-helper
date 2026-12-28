@@ -216,7 +216,7 @@ the status control is named `Document status: <status>`, the editor panes are te
 
 ## Coverage today
 
-54 checks: 4 sign-ins during setup, then
+56 checks: 5 sign-ins during setup, then
 
 - **Authentication and onboarding** — sign in, wrong password, and three protected routes
   redirecting a signed-out visitor
@@ -235,7 +235,8 @@ the status control is named `Document status: <status>`, the editor panes are te
 - **Review and suggestions** — approval refused while feedback is open, applying a suggestion,
   approval succeeding once nothing is open, dismissing and reopening a comment
 - **Deploy** — an approved translation deployed against the stubbed GitHub API, its pull request
-  merged and linked, and a translator not offered deploy at all
+  merged and linked, a language manager who is not an administrator deploying and revoking, and a
+  translator neither offered deploy nor able to change a deployed document's status
 - **Administration happy paths** — creating a document by typing and by upload, creating a source
   project, creating an invitation, and the empty states of a new project and a new language
 

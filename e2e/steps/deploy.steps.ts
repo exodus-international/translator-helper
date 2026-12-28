@@ -31,7 +31,9 @@ Then('the document should link to pull request {int}', async ({ page }, number: 
 
 Then('deploying should not be offered', async ({ page }) => {
   await expect(page.getByRole('menuitem').first()).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Deploy', exact: true })).toHaveCount(0);
+  // The item's name carries the target status too ("Deploy Deployed"), so an
+  // exact match on the action would find nothing even when it is offered.
+  await expect(page.getByRole('menuitem', { name: /^Deploy/ })).toHaveCount(0);
 });
 
 When('I revoke the deployment', async ({ page }) => {
