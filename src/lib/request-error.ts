@@ -1,11 +1,8 @@
 import * as Sentry from '@sentry/nextjs';
 import { auth } from './auth';
-import { describeUser, sentryUser, type ErrorUser } from './error-user';
+import { describeUser, LOOKUP_TIMEOUT_MS, lookUpUser, sentryUser, type ErrorUser } from './error-user';
 
 type RequestErrorArgs = Parameters<typeof Sentry.captureRequestError>;
-
-/** Longer than a healthy session lookup takes, short enough not to hold the report back. */
-const LOOKUP_TIMEOUT_MS = 2_000;
 
 export interface RequestErrorDeps {
   getUser: (cookie: string) => Promise<ErrorUser | null>;
@@ -15,24 +12,10 @@ export interface RequestErrorDeps {
 }
 
 export function createRequestErrorReport(deps: RequestErrorDeps) {
-  /**
-   * The person, or null when the lookup fails or hangs: the database may be what
-   * broke the request, and the error is then still reported, unnamed.
-   */
   async function userOfRequest(headers: RequestErrorArgs[1]['headers']): Promise<ErrorUser | null> {
     const cookie = headers.cookie;
     if (!cookie) return null;
-    let timer: NodeJS.Timeout | undefined;
-    const timeout = new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), deps.timeoutMs);
-    });
-    try {
-      return await Promise.race([deps.getUser(Array.isArray(cookie) ? cookie.join('; ') : cookie), timeout]);
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
+    return lookUpUser(() => deps.getUser(Array.isArray(cookie) ? cookie.join('; ') : cookie), deps.timeoutMs);
   }
 
   /** Reports an unhandled server error with the name and email of the person who hit it. */

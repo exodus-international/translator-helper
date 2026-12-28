@@ -9,7 +9,7 @@ const JANA = { id: 'user-1', name: 'Jana', email: 'jana@example.com' };
 
 function refusalLog(getUser: RefusalLogDeps['getUser'] = async () => JANA) {
   const written: Parameters<RefusalLogDeps['write']>[] = [];
-  return { written, ...createRefusalLog({ getUser, write: (...entry) => void written.push(entry) }) };
+  return { written, ...createRefusalLog({ getUser, write: (...entry) => void written.push(entry), timeoutMs: 20 }) };
 }
 
 const { returnRefusals } = refusalLog();
@@ -55,6 +55,13 @@ describe('the refusal log', () => {
         { action: 'saveAction', 'user.id': 'user-1', 'user.email': 'jana@example.com', 'user.name': 'Jana' },
       ],
     ]);
+  });
+
+  it('still returns the message when the lookup of the person hangs', async () => {
+    const { returnRefusals, written } = refusalLog(() => new Promise(() => {}));
+    const result = await returnRefusals('saveAction', async () => refuse('Already exists'));
+    assert.deepEqual(result, refuse('Already exists'));
+    assert.match(written[0]![0], /for someone not signed in or not found: /);
   });
 
   it('leaves out what is meant only for the reader', async () => {
