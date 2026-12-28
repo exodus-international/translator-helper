@@ -20,6 +20,7 @@ export const assignmentSelect = {
   status: true,
   version: true,
   deadline: true,
+  reviewDeadline: true,
   assignedAt: true,
   createdAt: true,
   updatedAt: true,
@@ -32,6 +33,7 @@ export const assignmentSelect = {
       slug: true,
       title: true,
       type: true,
+      deadline: true,
       labels: true,
       sourceProjectId: true,
       sourceProject: { select: { id: true, name: true, slug: true, acronym: true } },
@@ -315,9 +317,8 @@ export async function getWorkVersionsForUser(userId: string): Promise<VersionAss
  *
  * "Open" is the same rule `getWorkVersionsForUser` uses for My Work -- the
  * member is translator or reviewer, and the status is neither APPROVED nor
- * DEPLOYED -- so a member's count here and their dashboard cannot disagree. A
- * version whose translator is also its reviewer counts once per role, for the
- * same reason My Work lists it twice: it is two things to do.
+ * DEPLOYED. This roster counts each assigned role. The dashboard groups
+ * both roles on the same document and shows whose turn it is now.
  */
 export async function countOpenWorkByMember(languageId: string): Promise<Map<string, number>> {
   const where = {

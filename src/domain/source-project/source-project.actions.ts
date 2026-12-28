@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorize';
 import { Role } from '@/generated/prisma/enums';
 import { canManageSourceProject } from '@/lib/permissions';
 import { listTargetLanguages } from '../language/language.repository';
+import { listDashboardTeams } from '../user-language/user-language.repository';
 import { createTranslationProject } from '../translation-project/translation-project.repository';
 import { createSourceProjectSchema, updateSourceProjectSchema, updatesAdminOnlyFields } from './source-project.types';
 import { rethrowUniqueViolation } from './source-project.errors';
@@ -14,6 +15,7 @@ import {
   getSourceProjectById,
   getSourceProjectBySlug,
   getSourceProjectsForUser,
+  getTeamProjectsForUser,
   createSourceProject,
   updateSourceProject,
   deleteSourceProject,
@@ -53,6 +55,16 @@ export async function getSourceProjectsForUserAction() {
   const { user } = await authorize('authenticated');
   const isAdminUser = user.role === Role.ADMIN;
   return await getSourceProjectsForUser(user.id, isAdminUser);
+}
+
+export async function getTeamProjectsForUserAction() {
+  const { user } = await authorize('authenticated');
+  const isAdmin = user.role === Role.ADMIN;
+  const [projects, teams] = await Promise.all([
+    getTeamProjectsForUser(user.id, isAdmin),
+    listDashboardTeams(user.id, isAdmin),
+  ]);
+  return { projects, teams };
 }
 
 export async function getSourceProjectAction(id: string) {

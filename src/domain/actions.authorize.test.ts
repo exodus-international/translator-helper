@@ -64,6 +64,8 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
   'document-version/document-version.actions.ts': {
     assignReviewerToVersionAction: ['admin'],
     assignTranslatorToVersionAction: ['project:manager'],
+    // The admin check is conditional on changing either review field.
+    updateTeamAssignmentAction: ['language:manager', 'admin'],
     getWorkVersionsForUserAction: ['authenticated'],
     listVersionsForTranslationProjectAction: ['project:member'],
     // Then assertCanEditDocumentVersionContent: translator in the language, and
@@ -128,6 +130,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     listSourceProjectsAction: ['authenticated'],
     listSourceProjectsPaginatedAction: ['authenticated'],
     getSourceProjectsForUserAction: ['authenticated'],
+    getTeamProjectsForUserAction: ['authenticated'],
     getSourceProjectAction: ['authenticated'],
     getSourceProjectBySlugAction: ['authenticated'],
     createSourceProjectAction: ['can:manage-folders'],

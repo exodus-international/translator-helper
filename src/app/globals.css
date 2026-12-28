@@ -508,3 +508,28 @@
 .cm-diff .cm-mergeViewEditor:last-child .cm-changedText {
   background-color: var(--cm-inserted);
 }
+
+/* Keep the keyboard indicator distinct from the selected work filter. */
+.dashboard :is(a, button, [role='tabpanel'], input, textarea):focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+.dashboard li > a:focus-visible {
+  outline-offset: -2px;
+}
+
+.dashboard [data-slot='button'] {
+  transition-property: background-color, color;
+  transition-duration: 120ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard [data-slot='button']:not(:focus-visible) {
+    transition-property: background-color, color, scale;
+  }
+
+  .dashboard [data-slot='button']:not(:focus-visible):active {
+    scale: 0.96;
+  }
+}

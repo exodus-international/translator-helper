@@ -8,7 +8,7 @@ import { ProjectRole } from '@/generated/prisma/enums';
  * for `authorize({ project, role })` and the source-project permission helpers.
  */
 
-const REVIEWER_ELIGIBLE_ROLES = [ProjectRole.REVIEWER, ProjectRole.EDITOR, ProjectRole.PROJECT_MANAGER];
+export const REVIEWER_ELIGIBLE_ROLES: ProjectRole[] = [ProjectRole.REVIEWER, ProjectRole.EDITOR, ProjectRole.PROJECT_MANAGER];
 
 const memberUserSelect = userBriefColumns;
 
@@ -193,6 +193,32 @@ export async function listLanguageMembers(languageId: string) {
       user: { name: 'asc' },
     },
   });
+}
+
+/** Fetch each editable language roster once, even when it spans several projects. */
+export async function listDashboardTeams(userId: string, isAdmin: boolean) {
+  const teams = await prisma.language.findMany({
+    where: {
+      isSource: false,
+      translationProjects: { some: { sourceProject: { status: 'ACTIVE' } } },
+      ...(!isAdmin && { users: { some: { userId, role: ProjectRole.PROJECT_MANAGER } } }),
+    },
+    select: {
+      id: true,
+      users: {
+        where: { user: { banned: false } },
+        orderBy: { user: { name: 'asc' } },
+        select: { role: true, user: { select: memberUserSelect } },
+      },
+    },
+  });
+  return teams.map(({ id, users }) => ({
+    languageId: id,
+    translators: users.map(({ user }) => user),
+    reviewers: isAdmin
+      ? users.filter(({ role }) => REVIEWER_ELIGIBLE_ROLES.includes(role)).map(({ user }) => user)
+      : null,
+  }));
 }
 
 // ─── Membership CRUD ─────────────────────────────────────────

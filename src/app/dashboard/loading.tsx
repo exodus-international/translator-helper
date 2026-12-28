@@ -1,34 +1,19 @@
 import { Skeleton } from '@/components/ui/skeleton';
+import { QueueSkeleton } from './queue-skeleton';
 
-// Instant shell while the dashboard queries resolve. Next.js renders this on
-// navigation without waiting for the page's data, so the app feels responsive
-// even when the database is slow.
 export default function DashboardLoading() {
   return (
-    <div className="min-h-screen bg-muted/50">
-      <div className="border-b bg-background">
-        <div className="px-4 py-4">
-          <Skeleton className="h-8 w-48" />
-          <div className="mt-1 flex items-center gap-2">
-            <Skeleton className="h-8 w-8 rounded-full" />
-            <Skeleton className="h-4 w-40" />
-          </div>
-          <Skeleton className="mt-4 h-10 w-full max-w-md" />
-        </div>
+    <div className="@container mx-auto flex w-full max-w-[90rem] flex-col gap-5 px-4 py-6 lg:px-6 motion-reduce:**:animate-none">
+      <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-center @2xl:justify-between">
+        <Skeleton className="h-8 w-44" />
+        <Skeleton className="h-10 w-full max-w-72" />
       </div>
-      <div className="space-y-8 px-4 py-6">
-        <section>
-          <Skeleton className="mb-4 h-6 w-32" />
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-32" />
-            ))}
-          </div>
-        </section>
-        <section>
-          <Skeleton className="mb-4 h-6 w-24" />
-          <Skeleton className="h-48 w-full" />
-        </section>
+      <QueueSkeleton />
+      <Skeleton className="mt-3 h-7 w-32" />
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
+        {[1, 2, 3, 4].map((id) => (
+          <Skeleton key={id} className="h-44" />
+        ))}
       </div>
     </div>
   );

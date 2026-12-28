@@ -141,11 +141,7 @@ Your dashboard will only show documents for your selected languages. You can cha
 
 #### Step 3: Get Familiar with the Dashboard
 
-Your dashboard (`/dashboard`) shows:
-
-- **My Assignments** - documents assigned to you, with status and deadlines
-- **My Translations** - documents you are actively translating
-- **Needs Review** - documents waiting for your review (if you are a reviewer)
+Open **My Work** on the dashboard (`/dashboard`) to see your assignments. Choose **To translate** or **To review** to see what needs your attention. Select a row to open the document in that language.
 
 #### Step 4: Read Translation Instructions
 
@@ -195,9 +191,7 @@ counts: the deployer sees why, and someone merges it on GitHub. Required checks 
 
 #### Deployer-Specific Dashboard
 
-Your dashboard additionally shows:
-
-- **Ready to Deploy** - approved translations waiting for deployment
+When you have approved translations to publish, **Ready to deploy** appears on the dashboard. Language managers see their managed languages. Administrators see all target languages.
 
 ---
 
@@ -205,19 +199,22 @@ Your dashboard additionally shows:
 
 ### Dashboard Overview
 
-After logging in, the dashboard is your home base. It displays:
+**My Work** puts your next steps first, starting with the earliest deadline. **Waiting** shows assignments that need someone else's translation or review before you can proceed. A document appears once per language, even if you have both roles.
 
-1. **My Assignments** - documents assigned to you by a project manager
-2. **My Translations** - documents where you have an in-progress translation
-3. **Needs Review** - documents submitted by others that need your review
+**Team** shows open translations and reviews across active projects in your languages. Choose **Unassigned** to find work that still needs a translator or reviewer for its current stage. This includes translations nobody has started. Unassigned work also counts toward **To translate** or **To review**.
 
-Each card shows the document title, current status, language, and deadline (if set).
+To assign work without leaving **Team**, select **Assign** or **Edit** beside a document. Language managers can choose a translator and set the translation deadline for their languages. Administrators can also choose a reviewer and set a separate review deadline. Select **Save changes** to update the row.
+
+Choose **Unassigned** in a person’s menu to remove their assignment. Removing a reviewer also clears the review deadline. Changing just a deadline keeps the existing assignments.
+
+Search by document, project, language or teammate. You can combine a search with a language filter and **Overdue**. Reviews use the review deadline when available, then the translation deadline, then the document deadline.
+
+**My Projects** shows how many translations have been deployed across the project languages you can access. Select a language to open its board. On small screens, use **Projects** at the top to jump to this section.
 
 ### Starting a Translation
 
-1. Find a document in **My Assignments** or from the **Documents** page (`/documents`)
-2. Click the document or the status badge for your language
-3. You will land on the **Translation page** (`/documents/[id]/translate`)
+1. Open **My Work** and choose **To translate**.
+2. Select a row marked **Translate** or **Continue** to open the translation editor.
 
 If no translation exists yet, you will be prompted to start one. The document status will move from `Pending Translation` to `In Progress`.
 
@@ -299,8 +296,8 @@ If a reviewer requests changes:
 
 ### Reviewing a Translation
 
-1. Find documents to review in the **Needs Review** section of your dashboard
-2. Click to open the **Review page** (`/documents/[id]/review`)
+1. Open **My Work** and choose **To review**.
+2. Select a document to open the review editor.
 3. The review interface shows the source and translation side by side
 
 ### Adding Suggestions
@@ -340,8 +337,8 @@ When requesting changes, always leave comments or suggestions explaining what ne
 
 ### Deploying Translations
 
-1. Open the **Ready to Deploy** section on your dashboard, or filter documents by `Approved` status
-2. Click **View & Deploy** to open the review page
+1. Choose **Ready to deploy** on the dashboard (**Deploy** on small screens).
+2. Select an approved translation to open the review page.
 3. Review the final translation
 4. Click **Deploy**
 
