@@ -1,5 +1,6 @@
 'use client';
 
+import { throwIfRefused } from '@/lib/action-refusal';
 import { actionErrorMessage } from '@/lib/action-error';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Card } from '@/components/ui/card';
@@ -128,7 +129,7 @@ export function AudioStatus({
   const handleRegenerate = async (reason: 'regenerate' | 'retry' | 'generate') => {
     setRegenerating(true);
     try {
-      const outcome = await regenerateAudioAction(documentVersionId);
+      const outcome = throwIfRefused(await regenerateAudioAction(documentVersionId));
       capture('audio_regeneration_triggered', { documentVersionId, reason });
       if (outcome.status === 'skipped') {
         toast.warning(`Audio skipped: ${AUDIO_SKIP_MESSAGES[outcome.reason]}`);

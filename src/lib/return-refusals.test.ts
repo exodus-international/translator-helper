@@ -57,6 +57,16 @@ describe('the refusal log', () => {
     ]);
   });
 
+  it('leaves out what is meant only for the reader', async () => {
+    const { returnRefusals, written } = refusalLog();
+    const result = await returnRefusals('suggestAction', async () => {
+      throw new RefusedError('Ask Petr (petr@example.com)', 'Role needed');
+    });
+    assert.deepEqual(result, refuse('Ask Petr (petr@example.com)'));
+    assert.ok(!JSON.stringify(written).includes('petr@example.com'));
+    assert.match(written[0]![0], /"Role needed"$/);
+  });
+
   it('records a refusal the action returned itself', async () => {
     const { returnRefusals, written } = refusalLog();
     await returnRefusals('applyAction', async () => refuse('No longer open'));
@@ -77,7 +87,7 @@ describe('the refusal log', () => {
   it('records a refusal to someone not signed in', async () => {
     const { logRefusal, written } = refusalLog(async () => null);
     await logRefusal('registerAction', 'Expired');
-    assert.deepEqual(written, [['[Refused] registerAction for someone not signed in: "Expired"', { action: 'registerAction' }]]);
+    assert.deepEqual(written, [['[Refused] registerAction for someone not signed in or not found: "Expired"', { action: 'registerAction' }]]);
   });
 
   it('keeps a name with a line break on one line', async () => {

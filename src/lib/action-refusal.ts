@@ -24,8 +24,18 @@ export function isRefusal(value: unknown): value is Refusal {
  * An expected "no" thrown from below a server action, with a message written
  * for the person who asked. `returnRefusals` turns it into a `Refusal`;
  * anywhere else it is an ordinary error.
+ *
+ * `logMessage` is what the log keeps when the message holds something meant only
+ * for the reader, such as another person's email.
  */
-export class RefusedError extends Error {}
+export class RefusedError extends Error {
+  constructor(
+    message: string,
+    readonly logMessage: string = message,
+  ) {
+    super(message);
+  }
+}
 
 /**
  * For a caller that already shows what it catches: a refusal is thrown with its

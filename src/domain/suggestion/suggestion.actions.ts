@@ -1,5 +1,6 @@
 'use server';
 
+import { RefusedError } from '@/lib/action-refusal';
 import { returnRefusals } from '@/lib/return-refusals';
 import { ADMIN_WITHOUT_PROJECT, authorize, NOT_ON_TEAM, orRefuse } from '@/lib/authorize';
 import { SuggestionStatus, SuggestionType } from '@/generated/prisma/enums';
@@ -10,7 +11,7 @@ import { getDocumentVersionById, updateDocumentVersion } from '../document-versi
 import { assertCanEditDocumentVersionContent } from '../document-version/document-version.permissions';
 import { resolveTranslationProject } from '../document-version/resolve-translation-project';
 import { createApplySuggestion, refuseClosedSuggestion } from './suggestion.apply';
-import { reviewerRoleNeededMessage } from './suggestion.refusal';
+import { REVIEWER_ROLE_NEEDED, reviewerRoleNeededMessage } from './suggestion.refusal';
 import { getProjectManagers } from '../user-language/user-language.repository';
 import { notifySuggestionAdded, notifySuggestionReply } from '../notification/notification.service';
 import {
@@ -51,9 +52,11 @@ export async function createSuggestionAction(input: unknown) {
     // The review page offers suggestions to everyone, so a translator reaches this
     // check in normal use.
     if (translationProject) {
-      await orRefuse(authorize({ project: translationProject.id, role: 'reviewer' }), async () =>
-        reviewerRoleNeededMessage(await getProjectManagers(translationProject.id)),
-      );
+      await orRefuse(authorize({ project: translationProject.id, role: 'reviewer' }), async () => {
+        const managers = await getProjectManagers(translationProject.id);
+        // The managers' emails are for the reader; the log does without them.
+        return new RefusedError(reviewerRoleNeededMessage(managers), REVIEWER_ROLE_NEEDED);
+      });
     } else {
       await orRefuse(authorize('admin'), ADMIN_WITHOUT_PROJECT);
     }
