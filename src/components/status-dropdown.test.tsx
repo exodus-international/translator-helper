@@ -3,7 +3,7 @@ import test, { afterEach } from 'node:test';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast, type ToastT } from 'sonner';
-import { DocumentStatus, Role } from '@/generated/prisma/enums';
+import { DocumentStatus } from '@/generated/prisma/enums';
 import { createTestRouter } from '../../tests/next-router';
 import { StatusDropdown } from './status-dropdown';
 import type { updateDocumentVersionStatusAction } from '@/domain/document-version/document-version.actions';
@@ -31,8 +31,6 @@ function toastTitles(): string[] {
   return toastsShown().map((entry) => String(entry.title));
 }
 
-const admin = { id: 'user-admin', email: 'admin@example.org', name: 'Admin', role: Role.ADMIN };
-
 type ChangeStatus = typeof updateDocumentVersionStatusAction;
 type Outcome = Exclude<Awaited<ReturnType<ChangeStatus>>, StatusChangeRefusal>;
 
@@ -49,7 +47,6 @@ async function renderApproved(changeStatus: ChangeStatus, onStatusChange?: (stat
       <StatusDropdown
         currentStatus={DocumentStatus.APPROVED}
         versionId="version-1"
-        user={admin}
         canDeploy
         documentId="doc-1"
         onStatusChange={onStatusChange}
@@ -148,7 +145,6 @@ function renderInProgress(props: { canChangeStatus?: boolean; onReviewRequested?
       <StatusDropdown
         currentStatus={DocumentStatus.IN_PROGRESS}
         versionId="version-1"
-        user={admin}
         canDeploy={false}
         documentId="doc-1"
         {...props}
@@ -169,5 +165,69 @@ test('a language team member who is not the translator can ask for feedback', as
 test('someone from another language cannot open the status control', async () => {
   renderInProgress({ canChangeStatus: false, onReviewRequested: () => {} });
   const trigger = await screen.findByRole('button', { name: /^Document status: / });
+  assert.equal((trigger as HTMLButtonElement).disabled, true);
+});
+
+/**
+ * A language manager's global role is USER, the same as a translator's, so the
+ * control takes `canDeploy` and never looks at the session's role.
+ */
+function renderWithDeployRight(props: {
+  currentStatus: DocumentStatus;
+  canDeploy: boolean;
+  changeStatus?: ChangeStatus;
+}) {
+  seenBefore = toast.getHistory().length;
+  const { TestRouter } = createTestRouter('/documents/exodus90/ex90-day-2/es');
+  render(
+    <TestRouter>
+      <StatusDropdown versionId="version-1" documentId="doc-1" {...props} />
+    </TestRouter>,
+  );
+  return userEvent.setup();
+}
+
+test('someone with the deploy right can deploy', async () => {
+  const requested: DocumentStatus[] = [];
+  const user = renderWithDeployRight({
+    currentStatus: DocumentStatus.APPROVED,
+    canDeploy: true,
+    changeStatus: async (_versionId, status) => {
+      requested.push(status);
+      return outcome({ github: { status: 'success' } });
+    },
+  });
+  await user.click(await screen.findByRole('button', { name: 'Document status: Approved' }));
+  await user.click(await screen.findByRole('menuitem', { name: /Deploy/ }));
+  assert.ok(await screen.findByRole('button', { name: 'Document status: Deployed' }));
+  assert.deepEqual(requested, [DocumentStatus.DEPLOYED]);
+});
+
+test('someone with the deploy right can revoke a deployment', async () => {
+  const requested: DocumentStatus[] = [];
+  const user = renderWithDeployRight({
+    currentStatus: DocumentStatus.DEPLOYED,
+    canDeploy: true,
+    changeStatus: async (_versionId, status) => {
+      requested.push(status);
+      return outcome({});
+    },
+  });
+  await user.click(await screen.findByRole('button', { name: 'Document status: Deployed' }));
+  await user.click(await screen.findByRole('menuitem', { name: /Revoke deployment/ }));
+  assert.ok(await screen.findByRole('button', { name: 'Document status: Approved' }));
+  assert.deepEqual(requested, [DocumentStatus.APPROVED]);
+});
+
+test('a team member who cannot deploy is not offered it', async () => {
+  const user = renderWithDeployRight({ currentStatus: DocumentStatus.APPROVED, canDeploy: false });
+  await user.click(await screen.findByRole('button', { name: 'Document status: Approved' }));
+  assert.ok(await screen.findByRole('menuitem', { name: /Request new review/ }));
+  assert.equal(screen.queryByRole('menuitem', { name: /Deploy/ }), null);
+});
+
+test('a team member who cannot deploy cannot open the status control of a deployed document', async () => {
+  renderWithDeployRight({ currentStatus: DocumentStatus.DEPLOYED, canDeploy: false });
+  const trigger = await screen.findByRole('button', { name: 'Document status: Deployed' });
   assert.equal((trigger as HTMLButtonElement).disabled, true);
 });
