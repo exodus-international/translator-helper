@@ -211,6 +211,32 @@ Search by document, project, language or teammate. You can combine a search with
 
 **My Projects** shows how many translations have been deployed across the project languages you can access. Select a language to open its board. On small screens, use **Projects** at the top to jump to this section.
 
+<details>
+<summary>View My Work and Team on desktop</summary>
+
+**My Work** lists your next step for each document and language.
+
+![My Work with translation and review tasks ordered by deadline](images/dashboard/my-work.png)
+
+**Team** shows who is working on each translation and which assignments are still open.
+
+![Team with open work, deadlines, and Assign and Edit buttons](images/dashboard/team.png)
+
+**Manage assignment** lets an administrator set both deadlines in one step.
+
+![A translator and a reviewer with separate deadlines](images/dashboard/manage-assignment.png)
+
+</details>
+
+<details>
+<summary>View team assignments on mobile</summary>
+
+| Find a document in Team | Edit the assignment |
+| --- | --- |
+| ![Team on mobile](images/dashboard/team-mobile.png) | ![Manage assignment on mobile](images/dashboard/manage-assignment-mobile.png) |
+
+</details>
+
 ### Starting a Translation
 
 1. Open **My Work** and choose **To translate**.
