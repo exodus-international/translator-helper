@@ -1,5 +1,5 @@
 import { RefusedError } from '@/lib/action-refusal';
-import { authorize } from '@/lib/authorize';
+import { authorize, NOT_ON_TEAM, orRefuse } from '@/lib/authorize';
 import { getStandardTranslationById } from './standard-translation.repository';
 
 type Authorize = typeof authorize;
@@ -20,7 +20,7 @@ export function createEntryPermissions<Entry extends { languageId: string }>(dep
     const entry = await deps.getEntry(id);
     if (!entry) throw new RefusedError('Standard translation not found');
 
-    const { user } = await deps.authorize({ language: entry.languageId, role: 'member' });
+    const { user } = await orRefuse(deps.authorize({ language: entry.languageId, role: 'member' }), NOT_ON_TEAM);
     return { entry, user };
   }
 

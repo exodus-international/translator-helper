@@ -2,8 +2,8 @@
 
 import { userBrief } from '@/domain/user/user.select';
 import prisma from '@/lib/db';
-import { RefusedError } from '@/lib/action-refusal';
-import { logRefusal, returnRefusals } from '@/lib/return-refusals';
+import { RefusedError, type Refusal } from '@/lib/action-refusal';
+import { returnRefusals } from '@/lib/return-refusals';
 import { ADMIN_WITHOUT_PROJECT, authorize, NOT_ON_TEAM, orRefuse } from '@/lib/authorize';
 import { DocumentStatus, Role } from '@/generated/prisma/enums';
 import { revalidatePath } from 'next/cache';
@@ -12,7 +12,6 @@ import {
   createStatusChange,
   involvesDeployed,
   toStatusChangeRefusal,
-  type StatusChangeRefusal,
   type StatusChangeResult,
 } from './document-version.status-change';
 import { createStartTranslation } from './document-version.start-translation';
@@ -285,36 +284,44 @@ const changeStatus = createStatusChange({
 export async function updateDocumentVersionStatusAction(
   versionId: string,
   status: DocumentStatus,
-): Promise<StatusChangeResult<Awaited<ReturnType<typeof updateDocumentVersionStatus>>> | StatusChangeRefusal> {
-  const { user } = await authorize('authenticated');
+): Promise<
+  | StatusChangeResult<Awaited<ReturnType<typeof updateDocumentVersionStatus>>>
+  // Without a status when the person may not make the move, rather than the page being stale.
+  | Refusal<{ currentStatus?: DocumentStatus }>
+> {
+  return returnRefusals('updateDocumentVersionStatusAction', async () => {
+    const { user } = await authorize('authenticated');
 
-  const existingVersion = await getDocumentVersionById(versionId);
-  if (!existingVersion) {
-    throw new Error('Document version not found');
-  }
+    const existingVersion = await getDocumentVersionById(versionId);
+    if (!existingVersion) {
+      throw new Error('Document version not found');
+    }
 
-  // Moving a version through its workflow belongs to that language's team,
-  // whoever is assigned to it, so the work goes on when the translator is
-  // away. Someone from another language cannot move it.
-  await authorize({ language: existingVersion.languageId, role: 'member' });
+    // Moving a version through its workflow belongs to that language's team,
+    // whoever is assigned to it, so the work goes on when the translator is
+    // away. Someone from another language cannot move it.
+    await orRefuse(authorize({ language: existingVersion.languageId, role: 'member' }), NOT_ON_TEAM);
 
-  // Deploying publishes this language's work to the content repository, so it
-  // belongs to the people answerable for that language -- its manager and any
-  // administrator. Leaving DEPLOYED is the same decision in reverse.
-  if (involvesDeployed(existingVersion.status, status)) {
-    await authorize({ language: existingVersion.languageId, role: 'manager' });
-  }
+    // Deploying publishes this language's work to the content repository, so it
+    // belongs to the people answerable for that language -- its manager and any
+    // administrator. Leaving DEPLOYED is the same decision in reverse.
+    if (involvesDeployed(existingVersion.status, status)) {
+      await orRefuse(
+        authorize({ language: existingVersion.languageId, role: 'manager' }),
+        "Only this language's manager or an administrator can deploy a translation or move it back.",
+      );
+    }
 
-  try {
-    return await changeStatus({ version: existingVersion, to: status, actorId: user.id });
-  } catch (error) {
-    // Someone else moved the version after this page loaded. Tell the client
-    // where it is now instead of failing the request.
-    const refusal = toStatusChangeRefusal(error, existingVersion.status);
-    if (!refusal) throw error;
-    await logRefusal('updateDocumentVersionStatusAction', refusal.refused.message);
-    return refusal;
-  }
+    try {
+      return await changeStatus({ version: existingVersion, to: status, actorId: user.id });
+    } catch (error) {
+      // Someone else moved the version after this page loaded. Tell the client
+      // where it is now instead of failing the request.
+      const refusal = toStatusChangeRefusal(error, existingVersion.status);
+      if (!refusal) throw error;
+      return refusal;
+    }
+  });
 }
 
 /** Starting a translation as the app wires it: the real repository writes. */
