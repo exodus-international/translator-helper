@@ -86,6 +86,17 @@ describe('resolveSelectedLanguage', () => {
     assert.deepEqual(resolveSelectedLanguage(TARGETS, undefined), HR);
   });
 
+  it('opens an admin on a language they are a member of, unless another is asked for', () => {
+    assert.deepEqual(resolveSelectedLanguage(TARGETS, null, [DE.id, CS.id]), CS);
+    assert.deepEqual(resolveSelectedLanguage(TARGETS, 'pt', [CS.id]), CS);
+    assert.deepEqual(resolveSelectedLanguage(TARGETS, 'hr', [CS.id]), HR);
+  });
+
+  it('falls back to the first available when no membership is on the list', () => {
+    // The source language is never listed, but someone can be a member of it.
+    assert.deepEqual(resolveSelectedLanguage(TARGETS, null, ['en-id']), HR);
+  });
+
   it('will not open a language the viewer cannot see', () => {
     // A link to /instructions?lang=de from someone else must not become access.
     assert.deepEqual(resolveSelectedLanguage([CS], 'de'), CS);

@@ -2,7 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Role, ProjectRole } from '@/generated/prisma/enums';
 import type { SessionUser } from './session';
-import { createAuthorize, type AuthorizeDeps } from './authorize';
+import { RefusedError } from './action-refusal';
+import { createAuthorize, ForbiddenError, orRefuse, type AuthorizeDeps } from './authorize';
 
 // ─── Test fixtures ───────────────────────────────────────────
 
@@ -317,5 +318,36 @@ describe('authorize { language, role }', () => {
     await authorize({ language: CROATIAN, role: 'manager' });
 
     assert.deepStrictEqual(seen, [CROATIAN]);
+  });
+});
+
+describe('refusals', () => {
+  it('are ForbiddenErrors, whatever was asked for, so a caller can tell them from a failure', async () => {
+    const authorize = createAuthorize(
+      createDeps({ getUserRolesInProject: async () => [], getUserRoleForLanguage: async () => null }),
+    );
+
+    const asked = [
+      'admin',
+      { project: 'project-1', role: 'member' },
+      { language: 'language-hr', role: 'member' },
+    ] as const;
+    for (const permission of asked) {
+      await assert.rejects(() => authorize(permission), ForbiddenError);
+    }
+  });
+});
+
+describe('orRefuse', () => {
+  it('rewords a denied permission as a refusal', async () => {
+    const denied = () => Promise.reject(new ForbiddenError('Forbidden'));
+    await assert.rejects(orRefuse(denied(), 'Ask your manager'), new RefusedError('Ask your manager'));
+    await assert.rejects(orRefuse(denied(), async () => new RefusedError('Ask Jana')), new RefusedError('Ask Jana'));
+  });
+
+  it('passes a granted permission and any other error through', async () => {
+    assert.equal(await orRefuse(Promise.resolve('granted'), 'no'), 'granted');
+    const failure = new Error('Database is down');
+    await assert.rejects(orRefuse(Promise.reject(failure), 'no'), failure);
   });
 });

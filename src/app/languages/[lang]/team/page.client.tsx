@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Info, Plus, Trash2, TriangleAlert } from 'lucide-react';
@@ -88,7 +89,7 @@ export default function LanguageTeamClient({ language, canAdminister, members, u
       setDemoting(null);
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to change the role');
+      toast.error(actionErrorMessage(error, 'Failed to change the role'));
     } finally {
       setPending(null);
     }
@@ -107,7 +108,7 @@ export default function LanguageTeamClient({ language, canAdminister, members, u
       setNewRole(ProjectRole.TRANSLATOR);
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to add the member');
+      toast.error(actionErrorMessage(error, 'Failed to add the member'));
     } finally {
       setPending(null);
     }
@@ -124,7 +125,7 @@ export default function LanguageTeamClient({ language, canAdminister, members, u
       setRemoving(null);
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to remove the member');
+      toast.error(actionErrorMessage(error, 'Failed to remove the member'));
     } finally {
       setPending(null);
     }

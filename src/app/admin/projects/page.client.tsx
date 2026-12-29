@@ -1,5 +1,7 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
+import { throwIfRefused } from '@/lib/action-refusal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -39,6 +41,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { buildProjectTranslationsPath } from '@/domain/source-project/source-project-url';
+import { deleteProjectDescription } from '@/domain/source-project/source-project-delete';
 
 interface ProjectsClientProps {
   sourceProjects: SourceProjectListItem[];
@@ -115,6 +118,7 @@ export default function ProjectsClient({
               _count: sourceProjects.find((sp) => sp.id === updated.id)?._count || {
                 documents: 0,
                 translationProjects: 0,
+                standardTranslations: 0,
               },
             }
           : p,
@@ -127,15 +131,15 @@ export default function ProjectsClient({
 
     try {
       if (editingProject) {
-        const updated = await updateSourceProjectAction(editingProject.id, {
+        const updated = throwIfRefused(await updateSourceProjectAction(editingProject.id, {
           ...toUpdateProjectInput(values),
           audioDocumentTypes,
-        });
+        }));
         replaceProjectPreservingCount(updated);
         capture('source_project_updated');
       } else {
         // Create source project (this will also create translation projects for all languages)
-        await createSourceProjectAction(toCreateProjectInput(values));
+        throwIfRefused(await createSourceProjectAction(toCreateProjectInput(values)));
         capture('source_project_created', { location: 'admin' });
         // Refresh the page to get updated counts including translation projects
         router.refresh();
@@ -145,7 +149,7 @@ export default function ProjectsClient({
       resetForm();
     } catch (error: any) {
       console.error('Error saving source project:', error);
-      toast.error(error.message || 'Failed to save source project');
+      toast.error(actionErrorMessage(error, 'Failed to save source project'));
     } finally {
       setLoading(false);
     }
@@ -169,14 +173,14 @@ export default function ProjectsClient({
     const newStatus = project.status === 'ACTIVE' ? 'COMPLETE' : 'ACTIVE';
 
     try {
-      const updated = await updateSourceProjectAction(project.id, { status: newStatus });
+      const updated = throwIfRefused(await updateSourceProjectAction(project.id, { status: newStatus }));
       replaceProjectPreservingCount(updated);
       capture('source_project_status_toggled', { status: newStatus });
       // Re-fetch so a status-sorted page re-orders and the total stays true.
       router.refresh();
     } catch (error: any) {
       console.error('Error updating project status:', error);
-      toast.error(error.message || 'Failed to update project status');
+      toast.error(actionErrorMessage(error, 'Failed to update project status'));
     }
   };
 
@@ -194,7 +198,7 @@ export default function ProjectsClient({
       router.refresh();
     } catch (error: any) {
       console.error('Error deleting source project:', error);
-      toast.error(error.message || 'Failed to delete source project');
+      toast.error(actionErrorMessage(error, 'Failed to delete source project'));
     }
   };
 
@@ -317,7 +321,7 @@ export default function ProjectsClient({
                 </Button>
                 <DeleteConfirmDialog
                   title="Delete Source Project"
-                  description={`Are you sure you want to delete "${project.name}"? This action cannot be undone.`}
+                  description={deleteProjectDescription(project.name, project._count.standardTranslations)}
                   onConfirm={() => handleDelete(project.id, project._count.documents)}
                 />
               </div>

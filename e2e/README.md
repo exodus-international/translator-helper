@@ -80,6 +80,7 @@ scenario picks who it runs as with a tag:
 | `@admin2` | `admin2@example.org`, project manager for de and fr |
 | `@translator` | `translator@example.org`, editor cs, translator sk |
 | `@reviewer` | `reviewer@example.org`, reviewer hr and sk |
+| `@manager` | `translator2@example.org`, project manager for de, not an administrator |
 | *(untagged)* | signed out |
 
 Onboarding is covered by the registration scenarios: the seed marks every seeded person as
@@ -145,6 +146,7 @@ Only these know about the DOM. Steps call them; scenarios never touch a selector
 | `support/editor.ts` | the editor library, entirely |
 | `support/status.ts` | the status control, its menu and its labels |
 | `support/threads.ts` | the feedback panel and thread cards |
+| `support/standard-translations.ts` | the standard translations page, its table and dialogs, and the same entries inside a document |
 
 ## Stubs
 
@@ -214,7 +216,7 @@ the status control is named `Document status: <status>`, the editor panes are te
 
 ## Coverage today
 
-36 checks: 4 sign-ins during setup, then
+56 checks: 5 sign-ins during setup, then
 
 - **Authentication and onboarding** — sign in, wrong password, and three protected routes
   redirecting a signed-out visitor
@@ -223,8 +225,17 @@ the status control is named `Document status: <status>`, the editor panes are te
 - **Registration** — an invited person registering, and four invitations that are no longer good
 - **Translation lifecycle** — starting a translation, a save surviving a reload, submitting for review
 - **AI translation** — a stubbed model filling an empty translation
+- **Standard translations** — a translator adding and editing an entry, another language's
+  team not seeing it, and a stubbed AI translation writing an entry as the team keeps it;
+  moving a project's entry over the general one it clashes with, and deleting an
+  entry; in a document, adding an entry from selected
+  source text, applying the standard texts and keeping them after a save, the card on a
+  changed text and its undo, a reviewer using a standard text, and an approved translation
+  offering none of it
 - **Review and suggestions** — approval refused while feedback is open, applying a suggestion,
   approval succeeding once nothing is open, dismissing and reopening a comment
+- **Deploy rights** — a language manager who is not an administrator deploying a translation and
+  taking it back, and a translator unable to change the status of a deployed one
 - **Deploy** — an approved translation deployed against the stubbed GitHub API, its pull request
   merged and linked, and a translator not offered deploy at all
 - **Administration happy paths** — creating a document by typing and by upload, creating a source

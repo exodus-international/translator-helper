@@ -42,6 +42,8 @@ export interface ScriptureHost {
    * did not answer for, so the check of the translation is missing their side.
    */
   sourceUnchecked: number;
+  /** The Bible was asked for the source's passages; what it did not answer is in `sourceUnchecked`. */
+  sourceSettled: boolean;
   /** Asks the Bible again for what it did not answer. */
   retry: () => void;
   /** The translation's editor, while one is mounted. */
@@ -147,6 +149,7 @@ export function ScriptureProvider({
     };
   }, [bible, sourceContent, attempt]);
 
+  const sourceSettled = sourceState?.key === sourceKey;
   const sourcePassages = sourceState?.key === sourceKey ? sourceState.passages : EMPTY;
   const sourceReading = sourceState?.key === sourceKey ? sourceState.reading : null;
   const sourceUnchecked = sourceState?.key === sourceKey ? sourceState.unchecked : 0;
@@ -177,6 +180,7 @@ export function ScriptureProvider({
       sourceRendered,
       sourceReading,
       sourceUnchecked,
+      sourceSettled,
       retry,
       view,
       registerView,
@@ -194,6 +198,7 @@ export function ScriptureProvider({
       sourceRendered,
       sourceReading,
       sourceUnchecked,
+      sourceSettled,
       retry,
       view,
       registerView,

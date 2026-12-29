@@ -3,7 +3,7 @@
   "version": "1.6.5",
   "private": true,
   "engines": {
-    "node": "^22.12.0 || ^24.0.0"
+    "node": "^24.0.0"
   },
   "packageManager": "pnpm@12.4.1",
   "scripts": {
@@ -29,7 +29,10 @@
     "test:e2e:headed": "bddgen && playwright test --headed",
     "test:e2e:report": "playwright show-report",
     "demos": "playwright test -c demos/playwright.config.ts",
-    "demos:gif": "bash scripts/demos-to-gif.sh"
+    "demos:gif": "bash scripts/demos-to-gif.sh",
+    "demos:film:seed": "tsx demos/film/standard-translations.seed.ts",
+    "demos:film": "tsx demos/film/standard-translations.film.ts",
+    "demos:film:render": "tsx demos/film/render.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1127.0",
@@ -88,7 +91,7 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",
     "@types/js-yaml": "^4.0.9",
-    "@types/node": "^20",
+    "@types/node": "^24",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",

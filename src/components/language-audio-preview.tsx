@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { useState } from 'react';
 import { Loader2, Play } from 'lucide-react';
 import { toast } from 'sonner';
@@ -63,7 +64,7 @@ export function LanguageAudioPreview({
       try {
         await actions.save(language.id, value);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Failed to save the preview text');
+        toast.error(actionErrorMessage(error, 'Failed to save the preview text'));
         throw error;
       }
     },
@@ -82,7 +83,7 @@ export function LanguageAudioPreview({
       }
     } catch (error) {
       setAudioUrl(null);
-      setPreviewError(error instanceof Error ? error.message : 'The preview failed');
+      setPreviewError(actionErrorMessage(error, 'The preview failed'));
     } finally {
       setPreviewing(false);
     }

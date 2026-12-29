@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -141,7 +142,7 @@ export default function LanguageSettingsClient({ language, members, deletionPlan
       toast.success(`${language.name} deleted`);
       router.push('/languages');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to delete the language');
+      toast.error(actionErrorMessage(error, 'Failed to delete the language'));
     } finally {
       setDeleting(false);
     }

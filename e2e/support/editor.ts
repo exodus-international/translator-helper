@@ -95,3 +95,21 @@ export async function selectTranslationRow(page: Page, text: string) {
   await page.keyboard.press('Home');
   await page.keyboard.press('Shift+End');
 }
+
+/**
+ * Selects the whole line of the source that shows some text, with the triple
+ * click a person uses. Home and End would stop where a long line wraps. From
+ * the top, because the source scrolls along with the translation and can leave
+ * its first lines under the pane's header, where a click lands on another line.
+ */
+export async function selectSourceLine(page: Page, text: string) {
+  await sourcePane(page).click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await sourcePane(page).getByText(text).first().click({ clickCount: 3 });
+}
+
+/** Takes back the last change to the translation, from the keyboard. */
+export async function undoInTranslation(page: Page) {
+  await translationPane(page).focus();
+  await page.keyboard.press('ControlOrMeta+z');
+}

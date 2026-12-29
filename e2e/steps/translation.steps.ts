@@ -36,6 +36,10 @@ When('I write {string} as the translation', async ({ page }, text: string) => {
   await replaceTranslation(page, text);
 });
 
+When('I write this as the translation:', async ({ page }, text: string) => {
+  await replaceTranslation(page, text);
+});
+
 When(
   'I replace every {string} with {string} in the translation',
   async ({ page }, find: string, replacement: string) => {

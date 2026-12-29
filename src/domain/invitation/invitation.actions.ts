@@ -2,6 +2,8 @@
 
 import crypto from 'node:crypto';
 import { auth } from '@/lib/auth';
+import { RefusedError } from '@/lib/action-refusal';
+import { returnRefusals } from '@/lib/return-refusals';
 import { authorize } from '@/lib/authorize';
 import {
   createInvitation,
@@ -59,45 +61,47 @@ export async function validateInvitationTokenAction(
 }
 
 export async function registerWithInviteAction(input: unknown) {
-  const parsed = registerWithInviteSchema.parse(input);
+  return returnRefusals('registerWithInviteAction', async () => {
+    const parsed = registerWithInviteSchema.parse(input);
 
-  // 1. Find and validate the invitation
-  const invitation = await findInvitationByToken(parsed.token);
-  const validation = validateInvitationToken(invitation);
+    // 1. Find and validate the invitation
+    const invitation = await findInvitationByToken(parsed.token);
+    const validation = validateInvitationToken(invitation);
 
-  if (!validation.valid) {
-    throw new Error(validation.reason);
-  }
-
-  // 2. Consume atomically FIRST — fails fast if already used
-  const consumed = await incrementUsedCount(invitation!.id);
-  if (!consumed) {
-    throw new Error('Invitation has already been used');
-  }
-
-  // 3. Create user — rollback invitation consumption on failure
-  try {
-    const signUpResult = await auth.api.signUpEmail({
-      body: {
-        email: parsed.email,
-        password: parsed.password,
-        name: parsed.name,
-      },
-    });
-
-    if (!signUpResult?.user) {
-      throw new Error('Failed to create account');
+    if (!validation.valid) {
+      throw new RefusedError(validation.reason);
     }
 
-    // 4. Auto-assign languages from invitation
-    const languageIds = invitation!.languages.map((il) => il.language.id);
-    if (languageIds.length > 0) {
-      await setUserLanguages(signUpResult.user.id, languageIds);
+    // 2. Consume atomically FIRST — fails fast if already used
+    const consumed = await incrementUsedCount(invitation!.id);
+    if (!consumed) {
+      throw new RefusedError('Invitation has already been used');
     }
-  } catch (error) {
-    await rollbackInvitationUse(invitation!.id);
-    throw error;
-  }
 
-  return { success: true };
+    // 3. Create user — rollback invitation consumption on failure
+    try {
+      const signUpResult = await auth.api.signUpEmail({
+        body: {
+          email: parsed.email,
+          password: parsed.password,
+          name: parsed.name,
+        },
+      });
+
+      if (!signUpResult?.user) {
+        throw new Error('Failed to create account');
+      }
+
+      // 4. Auto-assign languages from invitation
+      const languageIds = invitation!.languages.map((il) => il.language.id);
+      if (languageIds.length > 0) {
+        await setUserLanguages(signUpResult.user.id, languageIds);
+      }
+    } catch (error) {
+      await rollbackInvitationUse(invitation!.id);
+      throw error;
+    }
+
+    return { success: true };
+  });
 }

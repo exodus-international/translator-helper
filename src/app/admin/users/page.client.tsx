@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import Link from 'next/link';
 import { UserAvatar } from '@/components/user-avatar';
 import { DataTable } from '@/components/data-table/data-table';
@@ -67,7 +68,7 @@ import {
   X,
 } from 'lucide-react';
 import { parseAsString, parseAsStringLiteral, useQueryState } from 'nuqs';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 const T_SHIRT_SIZES = Object.values(TShirtSize);
@@ -286,7 +287,7 @@ export default function UsersClient({
       toast.success('User role updated successfully');
     } catch (error: any) {
       console.error('Error updating role:', error);
-      toast.error(error.message || 'Failed to update user role');
+      toast.error(actionErrorMessage(error, 'Failed to update user role'));
     } finally {
       setLoading(false);
     }
@@ -300,7 +301,7 @@ export default function UsersClient({
       capture('user_banned');
       toast.success('User banned');
     } catch (error: any) {
-      toast.error(error.message || 'Failed to ban user');
+      toast.error(actionErrorMessage(error, 'Failed to ban user'));
     } finally {
       setLoading(false);
     }
@@ -314,7 +315,7 @@ export default function UsersClient({
       capture('user_unbanned');
       toast.success('User unbanned');
     } catch (error: any) {
-      toast.error(error.message || 'Failed to unban user');
+      toast.error(actionErrorMessage(error, 'Failed to unban user'));
     } finally {
       setLoading(false);
     }
@@ -342,7 +343,7 @@ export default function UsersClient({
       setSelectedRole('');
     } catch (error: any) {
       console.error('Error updating role:', error);
-      toast.error(error.message || 'Failed to update user role');
+      toast.error(actionErrorMessage(error, 'Failed to update user role'));
     } finally {
       setLoading(false);
     }
@@ -379,7 +380,7 @@ export default function UsersClient({
       setNewPassword('');
       setConfirmPassword('');
     } catch (error: any) {
-      toast.error(error.message || 'Failed to reset password');
+      toast.error(actionErrorMessage(error, 'Failed to reset password'));
     } finally {
       setLoading(false);
     }
@@ -440,7 +441,7 @@ export default function UsersClient({
       setProfileDialogOpen(false);
       setProfileUser(null);
     } catch (error: any) {
-      toast.error(error.message || 'Failed to update profile');
+      toast.error(actionErrorMessage(error, 'Failed to update profile'));
     } finally {
       setLoading(false);
     }
@@ -472,7 +473,7 @@ export default function UsersClient({
       toast.success('Invitation created');
     } catch (error: any) {
       console.error('Error creating invitation:', error);
-      toast.error(error.message || 'Failed to create invitation');
+      toast.error(actionErrorMessage(error, 'Failed to create invitation'));
     } finally {
       setLoading(false);
     }
@@ -495,7 +496,7 @@ export default function UsersClient({
       toast.success('Invitation revoked');
     } catch (error: any) {
       console.error('Error revoking invitation:', error);
-      toast.error(error.message || 'Failed to revoke invitation');
+      toast.error(actionErrorMessage(error, 'Failed to revoke invitation'));
     } finally {
       setLoading(false);
     }
@@ -719,16 +720,18 @@ export default function UsersClient({
 
   // Search and the active/banned toggle filter the data OUTSIDE the table's
   // filter pipeline, so the table doesn't reset pagination for them the way it
-  // does for column filters — do it here (skipping mount so deep links keep
-  // their page).
-  const skipPageReset = useRef(true);
-  useEffect(() => {
-    if (skipPageReset.current) {
-      skipPageReset.current = false;
-      return;
-    }
+  // does for column filters. Done where they change rather than in an effect:
+  // `table` is a new object on every render, so an effect that depends on it
+  // also runs after a page change and undoes it.
+  const handleSearchChange = (value: string) => {
+    void setSearch(value || null);
     table.setPageIndex(0);
-  }, [search, userFilter, table]);
+  };
+
+  const handleUserFilterChange = (filter: 'active' | 'banned') => {
+    void setUserFilter(filter);
+    table.setPageIndex(0);
+  };
 
   const handleExportCsv = () => {
     const exportColumns = table
@@ -774,7 +777,7 @@ export default function UsersClient({
                 table={table}
                 leading={
                   <>
-                    <Tabs value={userFilter} onValueChange={(v) => setUserFilter(v as 'active' | 'banned')}>
+                    <Tabs value={userFilter} onValueChange={(v) => handleUserFilterChange(v as 'active' | 'banned')}>
                       <TabsList className="h-8">
                         <TabsTrigger value="active">Active</TabsTrigger>
                         <TabsTrigger value="banned">Banned</TabsTrigger>
@@ -783,7 +786,7 @@ export default function UsersClient({
                     <Input
                       placeholder="Search name, email, language…"
                       value={search}
-                      onChange={(e) => setSearch(e.target.value || null)}
+                      onChange={(e) => handleSearchChange(e.target.value)}
                       className="h-8 w-56"
                     />
                   </>

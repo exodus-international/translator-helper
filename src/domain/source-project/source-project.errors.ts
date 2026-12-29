@@ -1,3 +1,5 @@
+import { RefusedError } from '@/lib/action-refusal';
+
 /**
  * Name, slug and repository directory are each unique. Prisma reports a
  * collision as a P2002, which reaches the dialog as an unreadable stack unless
@@ -28,5 +30,5 @@ export function rethrowUniqueViolation(error: unknown): never {
   const constraint = /constraint: `([^`]+)`/.exec(message ?? '')?.[1] ?? '';
   const match = UNIQUE_FIELD_MESSAGES.find(([field]) => target.includes(field) || constraint.includes(field));
 
-  throw match ? new Error(match[1]) : error;
+  throw match ? new RefusedError(match[1]) : error;
 }

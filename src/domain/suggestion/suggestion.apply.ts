@@ -133,7 +133,7 @@ export function planSuggestionApplication(suggestion: ApplicableSuggestion, cont
 function locateSuggestedText(stored: TextRange, anchorText: string | null | undefined, content: string): TextRange {
   const offsets = rangeToOffsets(content, stored);
   if (anchorText == null) {
-    if (!offsets) throw new Error('Suggestion range is out of bounds');
+    if (!offsets) throw new SuggestionTextChangedError();
     return stored;
   }
   if (offsets && content.slice(offsets.start, offsets.end) === anchorText) return stored;

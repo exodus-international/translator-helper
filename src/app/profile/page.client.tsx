@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { AvatarUploader } from '@/components/avatar-uploader';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -161,7 +162,7 @@ function ProfileDetailsForm({ profile }: { profile: UserProfile }) {
       setSaved(form);
       toast.success('Profile updated');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to update profile');
+      toast.error(actionErrorMessage(error, 'Failed to update profile'));
     } finally {
       setLoading(false);
     }
@@ -343,7 +344,7 @@ function ChangePasswordSection() {
       setConfirmPassword('');
       setRevokeOtherSessions(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to change password');
+      toast.error(actionErrorMessage(error, 'Failed to change password'));
     } finally {
       setLoading(false);
     }

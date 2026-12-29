@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/page-header';
 import { Card } from '@/components/ui/card';
@@ -124,7 +125,7 @@ export default function TranslationsClient({
       router.refresh();
     } catch (error: any) {
       console.error('Error creating translation project:', error);
-      toast.error(error.message || 'Failed to create translation project');
+      toast.error(actionErrorMessage(error, 'Failed to create translation project'));
     } finally {
       setLoading(false);
     }

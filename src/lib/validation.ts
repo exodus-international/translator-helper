@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RefusedError } from '@/lib/action-refusal';
 
 /**
  * Parses input against a schema, turning a rejection into a sentence.
@@ -10,13 +11,14 @@ import { z } from 'zod';
  *   [ { "code": "custom", "path": [], "message": "A voice is required…" } ]
  *
  * The messages in the schemas are already written for people. This unwraps
- * them so they arrive that way.
+ * them so they arrive that way. In production only an action that runs in
+ * `returnRefusals` gets them to the browser.
  */
 export function parseInput<Schema extends z.ZodType>(schema: Schema, input: unknown): z.output<Schema> {
   const result = schema.safeParse(input);
 
   if (!result.success) {
-    throw new Error(formatIssues(result.error));
+    throw new RefusedError(formatIssues(result.error));
   }
 
   return result.data;

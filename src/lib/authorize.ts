@@ -1,4 +1,5 @@
 import { ProjectRole, Role } from '@/generated/prisma/enums';
+import { RefusedError } from './action-refusal';
 import { requireUser, type SessionUser } from './session';
 import { getUserRoleForLanguage, getUserRolesInProject } from '@/domain/user-language/user-language.repository';
 // ─── Types ───────────────────────────────────────────────────
@@ -22,6 +23,36 @@ interface AuthResult {
   user: SessionUser;
   projectRoles?: ProjectRole[];
 }
+
+/**
+ * The signed-in user lacks the permission asked for. Its own type, so a caller
+ * that answers a refusal differently from a failure (an editor showing no
+ * tools to someone outside a language's team) doesn't read the message.
+ */
+export class ForbiddenError extends Error {
+  override name = 'ForbiddenError';
+}
+
+/**
+ * Rewords a denied permission for the person who asked. Inside `returnRefusals`
+ * the message reaches them; any other error passes through unchanged.
+ */
+export async function orRefuse<Result>(
+  check: Promise<Result>,
+  refusal: string | (() => Promise<RefusedError>),
+): Promise<Result> {
+  try {
+    return await check;
+  } catch (error) {
+    if (!(error instanceof ForbiddenError)) throw error;
+    throw typeof refusal === 'string' ? new RefusedError(refusal) : await refusal();
+  }
+}
+
+/** For a permission every role on the language has, so a denial means the person is not on its team. */
+export const NOT_ON_TEAM = "You are not on this language's team. Ask the language's manager to add you.";
+export const ADMIN_WITHOUT_PROJECT =
+  'This document has no translation project in this language, so only an administrator can do this.';
 
 // ─── Role hierarchy ──────────────────────────────────────────
 
@@ -65,7 +96,7 @@ export function createAuthorize(deps: AuthorizeDeps = defaultDeps) {
 
       if (permission === 'admin' || permission === 'can:manage-folders' || permission === 'can:manage-languages') {
         if (!isAdmin) {
-          throw new Error(`Forbidden: requires '${permission}' permission`);
+          throw new ForbiddenError(`Forbidden: requires '${permission}' permission`);
         }
         return { user };
       }
@@ -81,7 +112,7 @@ export function createAuthorize(deps: AuthorizeDeps = defaultDeps) {
       const allowed = languageRole !== null && ROLE_HIERARCHY[permission.role].includes(languageRole);
 
       if (!allowed) {
-        throw new Error(`Forbidden: requires '${permission.role}' permission in language`);
+        throw new ForbiddenError(`Forbidden: requires '${permission.role}' permission in language`);
       }
 
       return { user, projectRoles: [languageRole] };
@@ -107,7 +138,7 @@ export function createAuthorize(deps: AuthorizeDeps = defaultDeps) {
 
       if (!hasPermission) {
         const roleNames = rolesToCheck.join(' or ');
-        throw new Error(`Forbidden: requires '${roleNames}' permission in project`);
+        throw new ForbiddenError(`Forbidden: requires '${roleNames}' permission in project`);
       }
 
       return { user, projectRoles };

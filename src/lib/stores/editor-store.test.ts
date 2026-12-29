@@ -69,7 +69,7 @@ function fakeDeps(overrides: Partial<EditorStoreDeps> = {}) {
     getProjectReviewers: record('getProjectReviewers', async () => []),
     listTranslationProjectMembers: record('listTranslationProjectMembers', async () => []),
     deleteDocument: record('deleteDocument', async () => ({})),
-    translateDocument: record('translateDocument', async () => ({ translatedContent: 'AI draft', notices: [] })),
+    translateDocument: record('translateDocument', async () => ({ translatedContent: 'AI draft', notices: [], standardNotices: [] })),
     getAudioTranscriptState: record('getAudioTranscriptState', async () => 'generated' as const),
     notify: {
       success: (message: string) => toasts.push({ fn: 'success', args: [message] }),
@@ -326,8 +326,16 @@ describe('translateWithAi', () => {
     assert.equal(store.getState().content, 'AI draft');
   });
 
+  it('names the document, so its project’s standard translations are used', async () => {
+    const { deps, calls } = fakeDeps();
+    const store = createEditorStore(CONFIG, deps);
+    await store.getState().translateWithAi();
+    const request = calls.find((call) => call.fn === 'translateDocument')!.args[0] as { documentId?: string };
+    assert.equal(request.documentId, 'doc-1');
+  });
+
   it('keeps what was typed while the model was working instead of replacing it', async () => {
-    const model = deferred<{ translatedContent: string; notices: string[] }>();
+    const model = deferred<{ translatedContent: string; notices: string[]; standardNotices: string[] }>();
     const { deps, toasts } = fakeDeps({
       translateDocument: (() => model.promise) as unknown as EditorStoreDeps['translateDocument'],
     });
@@ -336,7 +344,7 @@ describe('translateWithAi', () => {
     const drafting = store.getState().translateWithAi();
     await settle();
     store.getState().setContent('first draft, kept typing');
-    model.resolve({ translatedContent: 'AI draft', notices: [] });
+    model.resolve({ translatedContent: 'AI draft', notices: [], standardNotices: [] });
     await drafting;
 
     assert.equal(store.getState().content, 'first draft, kept typing');
@@ -347,7 +355,7 @@ describe('translateWithAi', () => {
   it('keeps the Scripture notes of a draft for the Scripture check, and says so once', async () => {
     const notices = ['A', 'B', 'C', 'D', 'E'].map((n) => `${n} 1:1: not in the Bible API`);
     const { deps, toasts } = fakeDeps({
-      translateDocument: (async () => ({ translatedContent: 'AI draft', notices })) as EditorStoreDeps['translateDocument'],
+      translateDocument: (async () => ({ translatedContent: 'AI draft', notices, standardNotices: [] })) as EditorStoreDeps['translateDocument'],
     });
     const store = createEditorStore(CONFIG, deps);
     await store.getState().translateWithAi();
@@ -360,6 +368,25 @@ describe('translateWithAi', () => {
     );
     assert.deepEqual(store.getState().scriptureNotices, notices);
     store.getState().dismissScriptureNotices();
+    assert.deepEqual(store.getState().scriptureNotices, []);
+  });
+
+  it('warns about standard translations the draft could not use as they are, a few at a time', async () => {
+    const standardNotices = ['A', 'B', 'C', 'D', 'E'].map((n) => `The AI dropped the standard translation of "${n}".`);
+    const { deps, toasts } = fakeDeps({
+      translateDocument: (async () => ({ translatedContent: 'AI draft', notices: [], standardNotices })) as EditorStoreDeps['translateDocument'],
+    });
+    const store = createEditorStore(CONFIG, deps);
+    await store.getState().translateWithAi();
+    assert.deepEqual(
+      toasts.map((t) => [t.fn, t.args[0]]),
+      [
+        ['success', 'AI translation generated successfully!'],
+        ...standardNotices.slice(0, 3).map((n) => ['warning', n]),
+        ['warning', '2 more notes on standard translations need checking.'],
+      ],
+    );
+    // Not the Scripture check's to list.
     assert.deepEqual(store.getState().scriptureNotices, []);
   });
 
@@ -420,6 +447,42 @@ describe('a suggestion the server says is no longer open', () => {
   });
 });
 
+describe('a suggestion the server refuses to create', () => {
+  const message = 'You need the Reviewer role in this language.';
+  const createSuggestion = (async () => ({ refused: { message } })) as unknown as EditorStoreDeps['createSuggestion'];
+
+  it('keeps the reason on screen until it is closed', async () => {
+    const shown: unknown[] = [];
+    const { deps } = fakeDeps({ createSuggestion });
+    deps.notify.error = (_message, options) => void shown.push(options);
+    const store = createEditorStore(CONFIG, deps);
+    await store.getState().createGeneralThread('a comment');
+    assert.deepEqual(shown, [{ duration: Infinity, closeButton: true }]);
+  });
+
+  it('shows the reason for a suggestion on a selection, and reports no success', async () => {
+    const { deps, toasts, events } = fakeDeps({ createSuggestion });
+    const store = createEditorStore(CONFIG, deps);
+    await store.getState().createSuggestion({
+      comment: 'why',
+      proposedText: 'new wording',
+      type: 'CHANGE',
+      range: { startLine: 1, startColumn: 1, endLine: 1, endColumn: 2 },
+      version: 1,
+    });
+    assert.deepEqual(toasts, [{ fn: 'error', args: [message] }]);
+    assert.deepEqual(events, []);
+  });
+
+  it('shows the reason for a general comment, and reports no success', async () => {
+    const { deps, toasts, events } = fakeDeps({ createSuggestion });
+    const store = createEditorStore(CONFIG, deps);
+    await store.getState().createGeneralThread('a comment');
+    assert.deepEqual(toasts, [{ fn: 'error', args: [message] }]);
+    assert.deepEqual(events, []);
+  });
+});
+
 describe('submitForReview', () => {
   it('moves the version to review and closes the dialog', async () => {
     const { deps, calls } = fakeDeps();
@@ -430,6 +493,45 @@ describe('submitForReview', () => {
     assert.deepEqual(calls.at(-1), { fn: 'submitForReview', args: [{ versionId: 'version-1', reviewerId: 'reviewer-1' }] });
     assert.equal(store.getState().targetVersion.status, DocumentStatus.PENDING_REVIEW);
     assert.equal(store.getState().dialog.type, 'closed');
+  });
+
+  it('shows where the version is now when it was already submitted', async () => {
+    const message = "This document's status changed while you had it open.";
+    const submitForReview = (async () => ({
+      refused: { message, currentStatus: DocumentStatus.PENDING_REVIEW },
+    })) as unknown as EditorStoreDeps['submitForReview'];
+    const { deps, toasts, events } = fakeDeps({ submitForReview });
+    const store = createEditorStore(CONFIG, deps);
+    await store.getState().submitForReview();
+    assert.deepEqual(toasts, [{ fn: 'error', args: [message] }]);
+    assert.deepEqual(events, []);
+    assert.equal(store.getState().targetVersion.status, DocumentStatus.PENDING_REVIEW);
+    assert.equal(store.getState().dialog.type, 'closed');
+    assert.equal(store.getState().isLoading('submitForReview'), false);
+  });
+
+  it('never shows the text React puts in place of a hidden server error', async () => {
+    const { deps, toasts } = fakeDeps({
+      submitForReview: async () => {
+        throw new Error('Minified React error #441; visit https://react.dev/errors/441 for the full message');
+      },
+    });
+    const store = createEditorStore(CONFIG, deps);
+    await store.getState().submitForReview();
+    assert.deepEqual(toasts, [{ fn: 'error', args: ['Failed to submit for review'] }]);
+  });
+
+  it('a refused save keeps the text unsaved and shows the reason', async () => {
+    const message = 'This version has been approved.';
+    const updateDocumentVersion = (async () => ({ refused: { message } })) as unknown as EditorStoreDeps['updateDocumentVersion'];
+    const { deps, toasts } = fakeDeps({ updateDocumentVersion });
+    const store = createEditorStore(CONFIG, deps);
+    const before = store.getState().savedContent;
+    store.getState().setContent('edited');
+    await assert.rejects(store.getState().saveContent(), { message });
+    assert.deepEqual(toasts, [{ fn: 'error', args: [message] }]);
+    assert.equal(store.getState().content, 'edited');
+    assert.equal(store.getState().savedContent, before);
   });
 
   it('shows the refusal when someone outside the language submits, and leaves the version and dialog as they were', async () => {

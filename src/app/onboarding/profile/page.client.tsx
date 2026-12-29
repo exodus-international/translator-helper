@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -57,7 +58,7 @@ export default function OnboardingProfileClient({ userName }: OnboardingProfileC
       });
       router.push('/dashboard');
     } catch (error: any) {
-      toast.error(error.message || 'Failed to save profile');
+      toast.error(actionErrorMessage(error, 'Failed to save profile'));
     } finally {
       setLoading(false);
     }

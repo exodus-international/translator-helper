@@ -3,11 +3,11 @@ import test, { afterEach } from 'node:test';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast, type ToastT } from 'sonner';
-import { DocumentStatus, Role } from '@/generated/prisma/enums';
+import { DocumentStatus } from '@/generated/prisma/enums';
 import { createTestRouter } from '../../tests/next-router';
 import { StatusDropdown } from './status-dropdown';
 import type { updateDocumentVersionStatusAction } from '@/domain/document-version/document-version.actions';
-import type { StatusChangeRefusal } from '@/domain/document-version/document-version.status-change';
+import type { Refusal } from '@/lib/action-refusal';
 
 /**
  * What the status control tells the person after a move, pinned before the
@@ -31,10 +31,8 @@ function toastTitles(): string[] {
   return toastsShown().map((entry) => String(entry.title));
 }
 
-const admin = { id: 'user-admin', email: 'admin@example.org', name: 'Admin', role: Role.ADMIN };
-
 type ChangeStatus = typeof updateDocumentVersionStatusAction;
-type Outcome = Exclude<Awaited<ReturnType<ChangeStatus>>, StatusChangeRefusal>;
+type Outcome = Exclude<Awaited<ReturnType<ChangeStatus>>, Refusal>;
 
 function outcome(partial: Partial<Outcome>): Outcome {
   return { version: { id: 'version-1' } as Outcome['version'], ...partial };
@@ -49,7 +47,6 @@ async function renderApproved(changeStatus: ChangeStatus, onStatusChange?: (stat
       <StatusDropdown
         currentStatus={DocumentStatus.APPROVED}
         versionId="version-1"
-        user={admin}
         canDeploy
         documentId="doc-1"
         onStatusChange={onStatusChange}
@@ -114,17 +111,29 @@ test('a recording that failed is reported beside the deploy result', async () =>
   assert.ok(toastTitles().includes('Audio generation failed: speech service down'));
 });
 
-test('a move the server refused is reported and the status stays', async () => {
+test('a move the person may not make shows the reason and the status stays', async () => {
+  const moved: DocumentStatus[] = [];
+  await renderApproved(
+    async () => ({ refused: { message: "You are not on this language's team." } }),
+    (status) => moved.push(status),
+  );
+  await screen.findByRole('button', { name: 'Document status: Approved' });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(toastTitles().includes("You are not on this language's team."));
+  assert.deepEqual(moved, []);
+});
+
+test('a move that failed is reported and the status stays', async () => {
   const moved: DocumentStatus[] = [];
   await renderApproved(
     async () => {
-      throw new Error('Forbidden: requires manager permission in language');
+      throw new Error('Database is down');
     },
     (status) => moved.push(status),
   );
   await screen.findByRole('button', { name: 'Document status: Approved' });
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.ok(toastTitles().includes('Forbidden: requires manager permission in language'));
+  assert.ok(toastTitles().includes('Database is down'));
   assert.deepEqual(moved, []);
 });
 
@@ -148,7 +157,6 @@ function renderInProgress(props: { canChangeStatus?: boolean; onReviewRequested?
       <StatusDropdown
         currentStatus={DocumentStatus.IN_PROGRESS}
         versionId="version-1"
-        user={admin}
         canDeploy={false}
         documentId="doc-1"
         {...props}
@@ -169,5 +177,47 @@ test('a language team member who is not the translator can ask for feedback', as
 test('someone from another language cannot open the status control', async () => {
   renderInProgress({ canChangeStatus: false, onReviewRequested: () => {} });
   const trigger = await screen.findByRole('button', { name: /^Document status: / });
+  assert.equal((trigger as HTMLButtonElement).disabled, true);
+});
+
+function renderWithDeployPermission(currentStatus: DocumentStatus, canDeploy: boolean, changeStatus?: ChangeStatus) {
+  const { TestRouter } = createTestRouter('/documents/exodus90/ex90-day-2/cs');
+  render(
+    <TestRouter>
+      <StatusDropdown
+        currentStatus={currentStatus}
+        versionId="version-1"
+        canDeploy={canDeploy}
+        documentId="doc-1"
+        changeStatus={changeStatus}
+      />
+    </TestRouter>,
+  );
+}
+
+test('someone who may deploy the language can revoke a deployment', async () => {
+  const requested: DocumentStatus[] = [];
+  renderWithDeployPermission(DocumentStatus.DEPLOYED, true, async (_versionId, status) => {
+    requested.push(status);
+    return outcome({});
+  });
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Document status: Deployed' }));
+  await user.click(await screen.findByRole('menuitem', { name: /Revoke deployment/ }));
+  assert.ok(await screen.findByRole('button', { name: 'Document status: Approved' }));
+  assert.deepEqual(requested, [DocumentStatus.APPROVED]);
+});
+
+test('someone who may not deploy the language is not offered the deploy', async () => {
+  renderWithDeployPermission(DocumentStatus.APPROVED, false);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Document status: Approved' }));
+  assert.ok(await screen.findByRole('menuitem', { name: /Request new review/ }));
+  assert.equal(screen.queryByRole('menuitem', { name: /Deploy/ }), null);
+});
+
+test('someone who may not deploy the language cannot change a deployed document', async () => {
+  renderWithDeployPermission(DocumentStatus.DEPLOYED, false);
+  const trigger = await screen.findByRole('button', { name: 'Document status: Deployed' });
   assert.equal((trigger as HTMLButtonElement).disabled, true);
 });

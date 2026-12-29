@@ -1,7 +1,9 @@
 'use server';
 
+import type { Refusal } from '@/lib/action-refusal';
 import { authorize } from '@/lib/authorize';
 import prisma from '@/lib/db';
+import { returnRefusals } from '@/lib/return-refusals';
 import { type SessionUser } from '@/lib/session';
 import type { AudioFile } from '@/generated/prisma/client';
 import { Role } from '@/generated/prisma/enums';
@@ -50,10 +52,12 @@ export async function getAudioReadinessAction(documentVersionId: string): Promis
  * Regenerate (or retry) audio for a version. Allowed for whoever may edit
  * the version; works from any status, and always creates a new record.
  */
-export async function regenerateAudioAction(documentVersionId: string): Promise<AudioGenerationOutcome> {
-  const { user } = await authorize('authenticated');
-  await assertCanEditDocumentVersion(documentVersionId, user);
-  return startGeneration(documentVersionId, user.id, { trigger: 'regeneration' });
+export async function regenerateAudioAction(documentVersionId: string): Promise<AudioGenerationOutcome | Refusal> {
+  return returnRefusals('regenerateAudioAction', async () => {
+    const { user } = await authorize('authenticated');
+    await assertCanEditDocumentVersion(documentVersionId, user);
+    return startGeneration(documentVersionId, user.id, { trigger: 'regeneration' });
+  });
 }
 
 /**
@@ -99,21 +103,23 @@ export async function saveAudioTranscriptAction(
   documentVersionId: string,
   ssml: string,
   expectedOverride: string | null,
-): Promise<AudioTranscriptWriteOutcome> {
-  const { user } = await authorize('authenticated');
-  await assertCanEditDocumentVersion(documentVersionId, user);
+): Promise<AudioTranscriptWriteOutcome | Refusal> {
+  return returnRefusals('saveAudioTranscriptAction', async () => {
+    const { user } = await authorize('authenticated');
+    await assertCanEditDocumentVersion(documentVersionId, user);
 
-  if (!(await saveTranscript(documentVersionId, ssml, expectedOverride))) {
-    return { status: 'conflict', current: await transcriptView(documentVersionId, user) };
-  }
+    if (!(await saveTranscript(documentVersionId, ssml, expectedOverride))) {
+      return { status: 'conflict', current: await transcriptView(documentVersionId, user) };
+    }
 
-  await createActivityLog({
-    documentVersionId,
-    userId: user.id,
-    action: 'audio_transcript_edited',
-    details: { characters: ssml.length },
+    await createActivityLog({
+      documentVersionId,
+      userId: user.id,
+      action: 'audio_transcript_edited',
+      details: { characters: ssml.length },
+    });
+    return { status: 'saved' };
   });
-  return { status: 'saved' };
 }
 
 /**
@@ -121,15 +127,17 @@ export async function saveAudioTranscriptAction(
  * the tab stops saying the document moved on. Rebuilding from the document is
  * the other answer, and it is just a reset.
  */
-export async function keepAudioTranscriptAction(documentVersionId: string): Promise<void> {
-  const { user } = await authorize('authenticated');
-  await assertCanEditDocumentVersion(documentVersionId, user);
+export async function keepAudioTranscriptAction(documentVersionId: string): Promise<void | Refusal> {
+  return returnRefusals('keepAudioTranscriptAction', async () => {
+    const { user } = await authorize('authenticated');
+    await assertCanEditDocumentVersion(documentVersionId, user);
 
-  await keepTranscript(documentVersionId);
-  await createActivityLog({
-    documentVersionId,
-    userId: user.id,
-    action: 'audio_transcript_kept',
+    await keepTranscript(documentVersionId);
+    await createActivityLog({
+      documentVersionId,
+      userId: user.id,
+      action: 'audio_transcript_kept',
+    });
   });
 }
 
@@ -141,20 +149,22 @@ export async function keepAudioTranscriptAction(documentVersionId: string): Prom
 export async function resetAudioTranscriptAction(
   documentVersionId: string,
   expectedOverride: string | null,
-): Promise<AudioTranscriptWriteOutcome> {
-  const { user } = await authorize('authenticated');
-  await assertCanEditDocumentVersion(documentVersionId, user);
+): Promise<AudioTranscriptWriteOutcome | Refusal> {
+  return returnRefusals('resetAudioTranscriptAction', async () => {
+    const { user } = await authorize('authenticated');
+    await assertCanEditDocumentVersion(documentVersionId, user);
 
-  if (!(await saveTranscript(documentVersionId, null, expectedOverride))) {
-    return { status: 'conflict', current: await transcriptView(documentVersionId, user) };
-  }
+    if (!(await saveTranscript(documentVersionId, null, expectedOverride))) {
+      return { status: 'conflict', current: await transcriptView(documentVersionId, user) };
+    }
 
-  await createActivityLog({
-    documentVersionId,
-    userId: user.id,
-    action: 'audio_transcript_reset',
+    await createActivityLog({
+      documentVersionId,
+      userId: user.id,
+      action: 'audio_transcript_reset',
+    });
+    return { status: 'saved' };
   });
-  return { status: 'saved' };
 }
 
 /**

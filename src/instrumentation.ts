@@ -10,4 +10,12 @@ export async function register() {
   }
 }
 
-export const onRequestError = Sentry.captureRequestError;
+export async function onRequestError(...args: Parameters<typeof Sentry.captureRequestError>) {
+  // Naming the user reads the database, which the edge runtime cannot do.
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { reportRequestError } = await import('./lib/request-error');
+    await reportRequestError(...args);
+    return;
+  }
+  Sentry.captureRequestError(...args);
+}
