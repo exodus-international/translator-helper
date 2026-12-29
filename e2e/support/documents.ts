@@ -31,6 +31,7 @@ const SEEDED = [
   // and approved in the seed, for the admin and for a read-only editor.
   { title: 'Day 3 - Fasting and Freedom', projectSlug: 'exodus90', slug: 'ex90-day-3', languageCode: 'sk' },
   { title: 'Day 14 - The Desert', projectSlug: 'exodus90', slug: 'ex90-day-14', languageCode: 'cs' },
+  { title: 'Ash Wednesday Reflection', projectSlug: 'lent2026', slug: 'lent-ash-wednesday', languageCode: 'sk' },
   { title: 'Friday of the First Week', projectSlug: 'lent2026', slug: 'lent-day-5', languageCode: 'cs' },
   { title: 'Third Sunday of Lent', projectSlug: 'lent2026', slug: 'lent-day-20', languageCode: 'cs' },
   { title: 'Ash Wednesday Reflection', projectSlug: 'lent2026', slug: 'lent-ash-wednesday', languageCode: 'cs' },

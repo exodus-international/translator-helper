@@ -17,7 +17,7 @@ import { selectionBox, useFollowSelection, useToolbarPlacement, type SelectionBo
  * offer; this gives it one action, placed as the other selection toolbars
  * are. It is offered only to the language's team -- `useStandardHost` is null
  * for anyone else, and until the entries load -- and only while `enabled`.
- * The translation's same lines are read at the click, from the translation
+ * The translation's matching lines are read at the click, from the translation
  * editor when there is one, so what was typed a moment ago is what the dialog
  * starts from.
  */

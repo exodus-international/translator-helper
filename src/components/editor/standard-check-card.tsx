@@ -60,8 +60,8 @@ export function useSourceUsesStandards(host: StandardHost | null): boolean {
 
 /**
  * The standard translation check of the translation: every occurrence in the
- * source of an entry the document can use, against the same lines of the
- * translation. It runs after a pause in typing, as the editor's highlights and
+ * source of an entry the document can use, against the lines that translate
+ * it. It runs after a pause in typing, as the editor's highlights and
  * Scripture's card do; typing must not wait on a check of the whole document.
  */
 function useStandardCheck(host: StandardHost): { items: StandardRowItem[]; checkedText: string } {

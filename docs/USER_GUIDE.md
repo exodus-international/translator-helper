@@ -248,7 +248,7 @@ project only; a project entry wins over a general one with the same source.
 - **Standard translations** in the sidebar lists the dictionary of one language at a time. Every member of the language team
   can add, edit, delete and move entries. Entries of completed projects are not listed.
 - To add one from a document, select the text in the **source** pane and choose **Add standard translation**. The
-  translation is taken from the same lines of your translation; check it before saving. Layout (blockquote markers,
+  translation is taken from the matching lines of your translation; check it before saving. Layout (blockquote markers,
   italics around lines, pause markers) is left out: each document keeps its own.
 - **Fixed form** makes an entry be used exactly as written even inside a sentence. Use it for words that never change
   form, like *Amen* or *Exodus 90*.
@@ -264,8 +264,9 @@ with any other difference the standard translation's own lines are used, and a w
 **In the editor**, the translation highlights standard text: a solid violet highlight where it is used as written, a
 dotted violet underline for a term, and amber where the translation differs from the standard. Hover a highlight for its
 card; **Use standard text** writes the standard wording in, in one undo step. The **Standard translations** card in the
-document panel lists every standard text the source uses, each looked for on the same line of the translation: Used,
-Changed or Missing. It can write the standard wording over the Changed ones, one by one or all at once; a Missing one you
+document panel lists every standard text the source uses, each looked for at the matching place in the translation: Used,
+Changed or Missing. The translation does not have to stay line for line with the source: an extra blank line or a split
+paragraph does not throw the check off. It can write the standard wording over the Changed ones, one by one or all at once; a Missing one you
 add yourself, where it belongs in the sentence. Bible passages are left out: Scripture always comes from the Bible.
 
 ### Saving and Submitting

@@ -73,6 +73,29 @@ Feature: Standard translations
     When I reload the page
     Then the translation should read "# Den 14 - Na poušti"
 
+  @translator @business-critical
+  Scenario: A blank line too many doesn't hide the standard texts below it
+    Given I open the standard translations for Slovak
+    And I add the standard translation "Beginning of Lent" of "The Beginning of Lent" as "Začiatok pôstneho obdobia"
+    And I add the standard translation "Three practices" of "Three Lenten Practices" as "Tri pôstne cvičenia"
+    And I open "Ash Wednesday Reflection" in Slovak
+    And the translation has been started
+    When I write this as the translation:
+      """
+      # Zamyslenie na Popolcovú stredu
+
+
+      > „Pamätaj, že prach si a na prach sa obrátiš.“ — Genezis 3:19
+
+      ## Začiatok pôstneho obdobia
+
+      Dnes vstupujeme do svätého pôstneho obdobia: 40 dní modlitby, pôstu a almužny, ktoré nás pripravujú na Veľkú noc.
+
+      ### Tri pôstne cvičenia
+      """
+    Then the document should list "Beginning of Lent" as "Used"
+    And the document should list "Three practices" as "Used"
+
   @translator
   Scenario: The card on a changed text writes the standard text in, and one undo takes it back
     Given I open the standard translations for Czech
