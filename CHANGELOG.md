@@ -1,3 +1,20 @@
+# [1.7.0](https://github.com/exodus-international/translator-helper/compare/v1.6.5...v1.7.0) (2026-12-29)
+
+
+### Bug Fixes
+
+* **admin:** keep the page when paging through the user list ([#369](https://github.com/exodus-international/translator-helper/issues/369)) ([2ad0be3](https://github.com/exodus-international/translator-helper/commit/2ad0be3923ef07e3517fc85714d3ceb376e91af5)), closes [#178](https://github.com/exodus-international/translator-helper/issues/178)
+* **deploy:** let language managers deploy from the editor ([2f3267e](https://github.com/exodus-international/translator-helper/commit/2f3267e3fbe03da81ef5ae503141141968b7e763)), closes [#249](https://github.com/exodus-international/translator-helper/issues/249)
+* **errors:** say why a status change or standard translation was refused ([#365](https://github.com/exodus-international/translator-helper/issues/365)) ([8bcb353](https://github.com/exodus-international/translator-helper/commit/8bcb35354febb83e7a6a6d8325c834722b182032)), closes [#373](https://github.com/exodus-international/translator-helper/issues/373)
+* **errors:** show why an action was refused, and log who was refused ([#364](https://github.com/exodus-international/translator-helper/issues/364)) ([cf4600b](https://github.com/exodus-international/translator-helper/commit/cf4600bd329709bb7d56fddfaea2fd8cd9404b11))
+* **standard-translations:** find standard texts when lines shift ([#372](https://github.com/exodus-international/translator-helper/issues/372)) ([8b56eb8](https://github.com/exodus-international/translator-helper/commit/8b56eb8247b72350c7dfd140f738d74b63c4a6aa))
+
+
+### Features
+
+* **standard-translations:** add a team dictionary of standard translations ([#339](https://github.com/exodus-international/translator-helper/issues/339)) ([56fef2a](https://github.com/exodus-international/translator-helper/commit/56fef2a2427fda6c1e6460ddc66711584f7d55fd))
+* **standard-translations:** highlight and apply standard translations in the editor ([#347](https://github.com/exodus-international/translator-helper/issues/347)) ([2ff8034](https://github.com/exodus-international/translator-helper/commit/2ff8034efd9c15369d2bcdb33bd7be4bd21c0850))
+* **standard-translations:** use the team's standard translations in AI translation ([#345](https://github.com/exodus-international/translator-helper/issues/345)) ([54dc8d4](https://github.com/exodus-international/translator-helper/commit/54dc8d4e8fda493fee667b0df2136de021ca2bc5))
 ## [1.6.5](https://github.com/exodus-international/translator-helper/compare/v1.6.4...v1.6.5) (2026-12-21)
 
 
