@@ -7,15 +7,20 @@ import path from 'node:path';
  * (`@translator`), never by email, so a scenario reads as "a translator does
  * X" rather than naming a fixture row.
  *
- * `translator2` is absent because nothing needs it. Onboarding is covered by
- * the registration scenarios instead: the seed marks every seeded person as
- * onboarded, so only a freshly registered account still meets that form.
+ * `manager` is the seed's `translator2`, who manages German without being an
+ * administrator. The two admins manage languages as well, but their global
+ * role would hide a check that forgets the per-language one.
+ *
+ * Onboarding is covered by the registration scenarios: the seed marks every
+ * seeded person as onboarded, so only a freshly registered account still meets
+ * that form.
  */
 export const IDENTITIES = {
   admin: 'admin@example.org',
   admin2: 'admin2@example.org',
   translator: 'translator@example.org',
   reviewer: 'reviewer@example.org',
+  manager: 'translator2@example.org',
 } as const;
 
 export type IdentityName = keyof typeof IDENTITIES;
@@ -26,7 +31,7 @@ export const SEED_PASSWORD = 'Hello123456';
 /**
  * Checked in this order so `@admin2` is not swallowed by the `@admin` prefix.
  */
-export const IDENTITY_PRECEDENCE: IdentityName[] = ['admin2', 'admin', 'reviewer', 'translator'];
+export const IDENTITY_PRECEDENCE: IdentityName[] = ['admin2', 'admin', 'reviewer', 'translator', 'manager'];
 
 export function sessionFile(identity: IdentityName): string {
   return path.resolve(__dirname, '..', '.auth', `${identity}.json`);

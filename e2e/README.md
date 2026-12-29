@@ -80,6 +80,7 @@ scenario picks who it runs as with a tag:
 | `@admin2` | `admin2@example.org`, project manager for de and fr |
 | `@translator` | `translator@example.org`, editor cs, translator sk |
 | `@reviewer` | `reviewer@example.org`, reviewer hr and sk |
+| `@manager` | `translator2@example.org`, project manager for de, not an administrator |
 | *(untagged)* | signed out |
 
 Onboarding is covered by the registration scenarios: the seed marks every seeded person as
@@ -215,7 +216,7 @@ the status control is named `Document status: <status>`, the editor panes are te
 
 ## Coverage today
 
-54 checks: 4 sign-ins during setup, then
+56 checks: 5 sign-ins during setup, then
 
 - **Authentication and onboarding** — sign in, wrong password, and three protected routes
   redirecting a signed-out visitor
@@ -233,6 +234,8 @@ the status control is named `Document status: <status>`, the editor panes are te
   offering none of it
 - **Review and suggestions** — approval refused while feedback is open, applying a suggestion,
   approval succeeding once nothing is open, dismissing and reopening a comment
+- **Deploy rights** — a language manager who is not an administrator deploying a translation and
+  taking it back, and a translator unable to change the status of a deployed one
 - **Deploy** — an approved translation deployed against the stubbed GitHub API, its pull request
   merged and linked, and a translator not offered deploy at all
 - **Administration happy paths** — creating a document by typing and by upload, creating a source

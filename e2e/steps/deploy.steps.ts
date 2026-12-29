@@ -16,6 +16,14 @@ When('I deploy the translation', async ({ page }) => {
   }
 });
 
+When('I revoke the deployment', async ({ page }) => {
+  await changeStatus(page, 'Revoke deployment');
+});
+
+Then('I should not be able to change its status', async ({ page }) => {
+  await expect(page.getByRole('button', { name: /^Document status:/ })).toBeDisabled();
+});
+
 Then('I should see that the pull request was merged', async ({ page }) => {
   // Reported as a toast once the server action returns with the PR.
   await expect(page.getByText('Deployed and merged into main')).toBeVisible({ timeout: 30_000 });

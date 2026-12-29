@@ -15,6 +15,11 @@ import { buildDocumentPath } from '@/domain/document/document-url';
  * has sk and hr.
  */
 const SEEDED = [
+  // In review in the seed with one open comment. The German manager takes it
+  // from there to deployed and back.
+  { title: 'Ash Wednesday Reflection', projectSlug: 'lent2026', slug: 'lent-ash-wednesday', languageCode: 'de' },
+  // Deployed in the seed, for a translator who may not take it back.
+  { title: 'Field Guide: Prayer Methods', projectSlug: 'exodus90', slug: 'ex90-field-guide', languageCode: 'sk' },
   { title: 'Day 14 - The Desert', projectSlug: 'exodus90', slug: 'ex90-day-14', languageCode: 'sk' },
   { title: 'Friday of the First Week', projectSlug: 'lent2026', slug: 'lent-day-5', languageCode: 'sk' },
   { title: 'Palm Sunday Meditation', projectSlug: 'lent2026', slug: 'lent-palm-sunday', languageCode: 'cs' },
