@@ -25,7 +25,7 @@ A comprehensive translation management system built with Next.js, Prisma, and Be
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 24
 - pnpm
 - Docker (for PostgreSQL)
 

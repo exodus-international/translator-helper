@@ -46,7 +46,11 @@ describe('the import endpoint', () => {
 
   it('refuses an upload over the limit before reading it all', async () => {
     const big = new Blob([new Uint8Array(2 * MAX_UPLOAD_BYTES + 128 * 1024)]);
-    const response = await handleBibleImport(upload({ translation: big }), admin);
+    // Sent as bytes, the way a real upload arrives. Node 24 throws from its own
+    // code when the reading of a FormData body built in this process is cancelled.
+    const form = upload({ translation: big });
+    const request = new Request(form.url, { method: 'POST', headers: form.headers, body: await form.arrayBuffer() });
+    const response = await handleBibleImport(request, admin);
     assert.equal(response.status, 413);
   });
 
