@@ -167,14 +167,17 @@ export function StatusDropdown({
         { from: displayedStatus, to: newStatus, via: 'dropdown', documentId: documentId ?? null, versionId },
         () => changeStatus(versionId, newStatus),
       );
-      // A refused move means this page was stale: show the status the server
-      // has, and reload the rest of the page below.
+      // A move refused because this page was stale comes with the status the
+      // server has. One the person may not make comes without, and the status
+      // stays. Both reload the rest of the page below.
       const shownStatus = isRefusal(result) ? result.refused.currentStatus : newStatus;
 
-      // Update displayed status immediately for optimistic UI update
-      setDisplayedStatus(shownStatus);
-      // Update parent state first so stepper and other components update immediately
-      onStatusChange?.(shownStatus);
+      if (shownStatus) {
+        // Update displayed status immediately for optimistic UI update
+        setDisplayedStatus(shownStatus);
+        // Update parent state first so stepper and other components update immediately
+        onStatusChange?.(shownStatus);
+      }
       setOpen(false);
 
       // The URL does not encode which editor is showing, so a status change never

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { returnRefusals } from '@/lib/return-refusals';
-import { authorize, ForbiddenError } from '@/lib/authorize';
+import { authorize, ForbiddenError, NOT_ON_TEAM, orRefuse } from '@/lib/authorize';
 import { parseInput } from '@/lib/validation';
 import { languageScopeSchema } from '@/domain/user-language/user-language.types';
 import { getDocumentSourceProjectId } from '@/domain/document/document.repository';
@@ -39,7 +39,7 @@ const PAGE_PATH = '/standard-translations';
 export async function createStandardTranslationAction(input: unknown) {
   return returnRefusals('createStandardTranslationAction', async () => {
     const { languageId } = parseInput(languageScopeSchema, input);
-    const { user } = await authorize({ language: languageId, role: 'member' });
+    const { user } = await orRefuse(authorize({ language: languageId, role: 'member' }), NOT_ON_TEAM);
 
     const validated = parseInput(createStandardTranslationSchema, input);
     const created = await createStandardTranslation(validated, user.id);

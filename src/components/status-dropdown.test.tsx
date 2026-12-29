@@ -7,7 +7,7 @@ import { DocumentStatus } from '@/generated/prisma/enums';
 import { createTestRouter } from '../../tests/next-router';
 import { StatusDropdown } from './status-dropdown';
 import type { updateDocumentVersionStatusAction } from '@/domain/document-version/document-version.actions';
-import type { StatusChangeRefusal } from '@/domain/document-version/document-version.status-change';
+import type { Refusal } from '@/lib/action-refusal';
 
 /**
  * What the status control tells the person after a move, pinned before the
@@ -32,7 +32,7 @@ function toastTitles(): string[] {
 }
 
 type ChangeStatus = typeof updateDocumentVersionStatusAction;
-type Outcome = Exclude<Awaited<ReturnType<ChangeStatus>>, StatusChangeRefusal>;
+type Outcome = Exclude<Awaited<ReturnType<ChangeStatus>>, Refusal>;
 
 function outcome(partial: Partial<Outcome>): Outcome {
   return { version: { id: 'version-1' } as Outcome['version'], ...partial };
@@ -111,17 +111,29 @@ test('a recording that failed is reported beside the deploy result', async () =>
   assert.ok(toastTitles().includes('Audio generation failed: speech service down'));
 });
 
-test('a move the server refused is reported and the status stays', async () => {
+test('a move the person may not make shows the reason and the status stays', async () => {
+  const moved: DocumentStatus[] = [];
+  await renderApproved(
+    async () => ({ refused: { message: "You are not on this language's team." } }),
+    (status) => moved.push(status),
+  );
+  await screen.findByRole('button', { name: 'Document status: Approved' });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(toastTitles().includes("You are not on this language's team."));
+  assert.deepEqual(moved, []);
+});
+
+test('a move that failed is reported and the status stays', async () => {
   const moved: DocumentStatus[] = [];
   await renderApproved(
     async () => {
-      throw new Error('Forbidden: requires manager permission in language');
+      throw new Error('Database is down');
     },
     (status) => moved.push(status),
   );
   await screen.findByRole('button', { name: 'Document status: Approved' });
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.ok(toastTitles().includes('Forbidden: requires manager permission in language'));
+  assert.ok(toastTitles().includes('Database is down'));
   assert.deepEqual(moved, []);
 });
 
