@@ -29,7 +29,10 @@
     "test:e2e:headed": "bddgen && playwright test --headed",
     "test:e2e:report": "playwright show-report",
     "demos": "playwright test -c demos/playwright.config.ts",
-    "demos:gif": "bash scripts/demos-to-gif.sh"
+    "demos:gif": "bash scripts/demos-to-gif.sh",
+    "demos:film:seed": "tsx demos/film/standard-translations.seed.ts",
+    "demos:film": "tsx demos/film/standard-translations.film.ts",
+    "demos:film:render": "tsx demos/film/render.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1127.0",
