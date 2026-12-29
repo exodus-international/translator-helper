@@ -101,7 +101,7 @@ test('words a line’s translation should have settle which line it is', () => {
   const source = 'Our Father,\nwho art in heaven,\nhallowed be thy name.\n\nHail Mary';
   const translation = 'Oče naš, koji jesi na nebesima, sveti se ime tvoje.\n\nZdravo Marijo';
 
-  const { toTranslation } = pairLines(source, translation, new Map([[5, 'Zdravo Marijo']]));
+  const { toTranslation } = pairLines(source, translation, new Map([[5, [{ text: 'Zdravo Marijo', verbatim: true }]]]));
 
   assert.equal(toTranslation[5], 3);
 });

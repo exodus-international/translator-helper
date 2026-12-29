@@ -33,6 +33,13 @@ export interface LinePairs {
   between(first: number, last: number): LineRange | null;
 }
 
+/** Words the translation of a line should have. */
+export interface ExpectedWords {
+  text: string;
+  /** They should be there as written, not in another grammatical form. */
+  verbatim: boolean;
+}
+
 // ─── What a line is compared by ───────────────────────────
 
 const BLANK = 0;
@@ -54,12 +61,24 @@ interface Line {
   /** Characters, comments left out. */
   length: number;
   tokens: string[];
+  /** The tokens of each wording its translation should have word for word. */
+  wordings: string[][];
 }
 
-function readLine(raw: string, expected = ''): Line {
+/** The first `max` different tokens of `text`, and any of `wanted` further on. */
+function tokensOf(text: string, max = MAX_TOKENS, wanted?: ReadonlySet<string>): string[] {
+  const tokens = new Set<string>();
+  for (const [token] of text.toLowerCase().matchAll(TOKEN)) {
+    if (tokens.size < max || wanted?.has(token)) tokens.add(token);
+    else if (!wanted?.size) break;
+  }
+  return [...tokens];
+}
+
+function readLine(raw: string, expected: readonly ExpectedWords[] = [], wanted?: ReadonlySet<string>): Line {
   const quote = /^[\s>]*/.exec(raw)![0];
   const content = raw.slice(quote.length).trimEnd();
-  if (!content) return { kind: BLANK, length: 0, tokens: [] };
+  if (!content) return { kind: BLANK, length: 0, tokens: [], wordings: [] };
   const wording = content.includes('<!--') ? content.replace(COMMENTS, '').trim() : content;
   let kind = TEXT;
   if (!wording) kind = COMMENT;
@@ -67,12 +86,15 @@ function readLine(raw: string, expected = ''): Line {
   else if (/^([-*_])(?:[ \t]*\1){2,}$/.test(wording)) kind = RULE;
   // A number may be a list's or, as "3. neděle postní", wording: it says nothing about the kind.
   else if (/^[-*+·•]\s/.test(wording)) kind = BULLET;
-  const tokens: string[] = [];
-  for (const [token] of `${expected} ${content}`.toLowerCase().matchAll(TOKEN)) {
-    if (tokens.length === MAX_TOKENS) break;
-    if (!tokens.includes(token)) tokens.push(token);
-  }
-  return { kind: quote.includes('>') ? kind + QUOTED : kind, length: wording.length, tokens };
+  return {
+    kind: quote.includes('>') ? kind + QUOTED : kind,
+    length: wording.length,
+    tokens: tokensOf([...expected.map(({ text }) => text), content].join(' '), MAX_TOKENS, wanted),
+    wordings: expected.flatMap(({ text, verbatim }) => {
+      const tokens = verbatim ? tokensOf(text) : [];
+      return tokens.length ? [tokens] : [];
+    }),
+  };
 }
 
 /** The tokens each line shares with any line of the other text, as sorted ids, and what sharing each is worth. */
@@ -95,7 +117,17 @@ function sharedTokens(source: Line[], translation: Line[]) {
   }
   const idsOf = (lines: Line[]) =>
     lines.map(({ tokens }) => tokens.flatMap((token) => ids.get(token) ?? []).sort((a, b) => a - b));
-  return { source: idsOf(source), translation: idsOf(translation), worth };
+  return {
+    source: idsOf(source),
+    translation: idsOf(translation),
+    worth,
+    wordings: source.map(({ wordings }) =>
+      wordings.map((tokens) => ({
+        ids: tokens.flatMap((token) => ids.get(token) ?? []).sort((a, b) => a - b),
+        count: tokens.length,
+      })),
+    ),
+  };
 }
 
 // ─── Scores ───────────────────────────────────────────────
@@ -107,6 +139,11 @@ const OTHER_KIND = -1;
 /** What lines of the same length are worth; one much longer than the other costs as much. */
 const LENGTH = 1.5;
 const MAX_SHARED = 1.5;
+/**
+ * What a line that has the whole wording expected of it is worth: more than
+ * all its neighbours lose by it, as no likeness of theirs is as sure a sign.
+ */
+const EXPECTED_WORDING = 10;
 /** Leaving a line without a pair, and starting a run of such lines: one gap is likelier than many. */
 const SKIP_LINE = 0.7;
 const SKIP_BLANK = 0.1;
@@ -141,8 +178,26 @@ function scorer(source: Line[], translation: Line[]) {
       else y++;
     }
     if (common > 0) score += Math.min(MAX_SHARED, 2 * common);
+    let held = 0;
+    for (const { ids, count } of shared.wordings[i]) held = Math.max(held, countShared(ids, right) / count);
+    // Lines may break elsewhere in the translation, so most of the wording counts too; a few words of it don't.
+    if (held > 0.5) score += EXPECTED_WORDING * (2 * held - 1);
     return score;
   };
+}
+
+/** How many ids two sorted lists have in common. */
+function countShared(left: number[], right: number[]): number {
+  let count = 0;
+  for (let x = 0, y = 0; x < left.length && y < right.length; ) {
+    if (left[x] === right[y]) {
+      count++;
+      x++;
+      y++;
+    } else if (left[x] < right[y]) x++;
+    else y++;
+  }
+  return count;
 }
 
 // ─── Lining up ────────────────────────────────────────────
@@ -268,16 +323,18 @@ function align(source: Line[], translation: Line[]): Int32Array {
 
 /**
  * Lines up `translation` with `source`; frontmatter only with frontmatter.
- * `expected` holds, by source line, words its translation should have: a
- * translation that has them on one line has very likely put that line there.
+ * `expected` holds, by source line, words its translation should have: the
+ * line that has a verbatim wording whole is that line's translation, whatever
+ * the lines around it look like.
  */
 export function pairLines(
   source: string,
   translation: string,
-  expected: ReadonlyMap<number, string> = new Map(),
+  expected: ReadonlyMap<number, readonly ExpectedWords[]> = new Map(),
 ): LinePairs {
   const sourceLines = source.split('\n').map((line, i) => readLine(line, expected.get(i + 1)));
-  const translationLines = translation.split('\n').map((line) => readLine(line));
+  const wanted = new Set(sourceLines.flatMap(({ wordings }) => wordings.flat()));
+  const translationLines = translation.split('\n').map((line) => readLine(line, [], wanted));
   const toTranslation = new Int32Array(sourceLines.length + 1);
   const toSource = new Int32Array(translationLines.length + 1);
   const pairUp = (from: number, to: number, otherFrom: number, otherTo: number) => {

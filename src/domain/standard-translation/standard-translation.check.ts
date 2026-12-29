@@ -21,7 +21,7 @@ import { diffWords, similarity, type DiffPart } from '@/domain/scripture/citatio
 import type { TextRange } from '@/domain/scripture/passages';
 import type { Edit } from '@/domain/scripture/scripture-check';
 import { frontmatterBlock } from '@/lib/frontmatter';
-import { pairLines } from '@/lib/pair-lines';
+import { pairLines, type ExpectedWords } from '@/lib/pair-lines';
 import { renderInLayout, type LayoutNotice } from './layout';
 import { findOccurrences, type OccurrenceKind } from './match';
 import { stripLayout, toMatchForm, type LayoutOptions } from './match-form';
@@ -348,21 +348,25 @@ export function buildStandardCheck<E extends StandardTranslationMatch>({
   return items.map((item, index) => readVariant[index]?.() ?? item);
 }
 
+/** The most wordings a source line is lined up by. */
+const MAX_EXPECTED = 8;
+
 /** The standard wording each source line should bring to its translation, spread over the lines an occurrence takes. */
 function expectedWords(
-  places: readonly { entry: { targetText: string }; firstLine: number; lastLine: number }[],
-): Map<number, string> {
-  const expected = new Map<number, string>();
-  for (const { entry, firstLine, lastLine } of places) {
+  places: readonly { entry: { targetText: string }; kind: OccurrenceKind; firstLine: number; lastLine: number }[],
+): Map<number, ExpectedWords[]> {
+  const expected = new Map<number, ExpectedWords[]>();
+  for (const { entry, kind, firstLine, lastLine } of places) {
     const words = entry.targetText.split(/\s+/);
     const count = lastLine - firstLine + 1;
     for (let i = 0; i < count; i++) {
       const line = firstLine + i;
       // Only so much of a line is read; one full of occurrences needn't list them all.
-      const held = expected.get(line) ?? '';
-      if (held.length > 500) continue;
+      const held = expected.get(line) ?? [];
+      if (held.length >= MAX_EXPECTED) continue;
       const share = words.slice(Math.floor((i * words.length) / count), Math.floor(((i + 1) * words.length) / count));
-      expected.set(line, `${held} ${share.join(' ')}`);
+      held.push({ text: share.join(' '), verbatim: kind === 'verbatim' });
+      expected.set(line, held);
     }
   }
   return expected;

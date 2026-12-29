@@ -364,6 +364,32 @@ for (const [name, translation] of OUT_OF_STEP) {
   });
 }
 
+for (const [sourceText, targetText, above] of [
+  ['Glory be to the Father and to the Son.', 'Sláva Otci i Synu.', 'Read.'],
+  ['Jesus, I trust in you.', 'Ježíši, důvěřuji ti.', 'Pray.'],
+]) {
+  for (const [layout, separator] of [
+    ['line by line', '\n'],
+    ['with blank lines', '\n\n'],
+  ]) {
+    test(`a line of another length above and a paragraph more below don’t hide "${targetText}", ${layout}`, () => {
+      const source = ['Intro', above, sourceText, '- Call your anchor.'].join(separator);
+      const translation = [
+        'Úvod',
+        'Dnes si v klidu přečti celou kapitolu knihy Exodus a přemýšlej o ní s bratry.',
+        targetText,
+        'Tady je dodatek pro bratry.',
+        '- Zavolej kotvě.',
+      ].join(separator);
+
+      const [item] = check(source, translation, [entry(sourceText, targetText)]);
+
+      assert.equal(item.state, 'used');
+      assert.equal(at(translation, item.range), targetText);
+    });
+  }
+}
+
 test('an item says which lines of the translation it is on', () => {
   const [glory] = check(DAY_EN, DAY_HR.replace('Započnimo', '\nZapočnimo'), DAY);
 
