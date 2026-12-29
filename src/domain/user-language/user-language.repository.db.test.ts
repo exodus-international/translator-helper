@@ -13,6 +13,7 @@ import { SEEDED_USERS, seededLanguage, seededSourceProject, seededTranslationPro
 import {
   countManagedLanguages,
   countUserTargetLanguages,
+  getProjectManagers,
   getUserRoleForLanguage,
   getUserRolesInProject,
   isUserMemberOfSourceProject,
@@ -39,6 +40,34 @@ describe('getUserRoleForLanguage', () => {
   it('sees the non-administrator manager the seed promotes on German', async () => {
     const manager = await seededUser(SEEDED_USERS.translator2);
     assert.equal(await getUserRoleForLanguage(manager.id, (await seededLanguage('de')).id), ProjectRole.PROJECT_MANAGER);
+  });
+});
+
+describe('getProjectManagers', () => {
+  it("gives the contact of the manager on the project's language, and nobody of a lower role", async () => {
+    const manager = await seededUser(SEEDED_USERS.translator2);
+    const german = await seededLanguage('de');
+    const project = await prisma.translationProject.findFirstOrThrow({ where: { languageId: german.id } });
+    const contacts = await getProjectManagers(project.id);
+    assert.ok(contacts.some((contact) => contact.email === manager.email && contact.name === manager.name));
+
+    const roles = await Promise.all(
+      contacts.map(async ({ email }) => getUserRoleForLanguage((await seededUser(email)).id, german.id)),
+    );
+    assert.ok(roles.every((role) => role === ProjectRole.PROJECT_MANAGER));
+  });
+
+  it('leaves out a banned manager', async () => {
+    const manager = await seededUser(SEEDED_USERS.translator2);
+    const german = await seededLanguage('de');
+    const project = await prisma.translationProject.findFirstOrThrow({ where: { languageId: german.id } });
+    await prisma.user.update({ where: { id: manager.id }, data: { banned: true } });
+    try {
+      const contacts = await getProjectManagers(project.id);
+      assert.ok(!contacts.some((contact) => contact.email === manager.email));
+    } finally {
+      await prisma.user.update({ where: { id: manager.id }, data: { banned: false } });
+    }
   });
 });
 

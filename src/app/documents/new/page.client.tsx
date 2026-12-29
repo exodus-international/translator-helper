@@ -1,5 +1,7 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
+import { throwIfRefused } from '@/lib/action-refusal';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/page-header';
 import { Card } from '@/components/ui/card';
@@ -198,11 +200,11 @@ export default function NewDocumentClient({ sourceProjects: initialSourceProject
       // The shortcut creates a project that deploys, which is what it did when
       // one field was both the URL and the repo folder. Settings can turn that
       // off, or point it at a different folder.
-      const project = await createSourceProjectAction({
+      const project = throwIfRefused(await createSourceProjectAction({
         name: newProjectName.trim(),
         slug,
         repositoryDirectory: slug,
-      });
+      }));
       setSourceProjects([
         ...sourceProjects,
         { id: project.id, name: project.name, status: (project as unknown as { status: string }).status ?? 'ACTIVE' },
@@ -214,7 +216,7 @@ export default function NewDocumentClient({ sourceProjects: initialSourceProject
       capture('source_project_created', { location: 'document_new' });
     } catch (error: any) {
       console.error('Error creating project:', error);
-      toast.error(error.message || 'Failed to create project');
+      toast.error(actionErrorMessage(error, 'Failed to create project'));
     } finally {
       setCreatingProject(false);
     }
@@ -255,7 +257,7 @@ export default function NewDocumentClient({ sourceProjects: initialSourceProject
       router.push('/dashboard');
     } catch (error: any) {
       console.error('Error creating document:', error);
-      toast.error(error.message || 'Failed to create document');
+      toast.error(actionErrorMessage(error, 'Failed to create document'));
     } finally {
       setLoading(false);
     }

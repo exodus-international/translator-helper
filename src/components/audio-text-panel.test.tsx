@@ -3,6 +3,8 @@ import test, { afterEach } from 'node:test';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { AudioTextPanel, type AudioTextEditorProps, type AudioTextPanelActions } from './audio-text-panel';
+import { Toaster } from 'sonner';
+import { refuse } from '@/lib/action-refusal';
 import type { AudioTranscriptView } from '@/domain/audio/audio.types';
 
 /**
@@ -283,6 +285,25 @@ test('a refused save keeps what you typed and says what happened', async () => {
   // Refused, so nothing was stored, and what was typed is still there to store.
   assert.equal(calls.save.length, 0);
   assert.equal(box.value, '<speak>Moje verze.</speak>');
+});
+
+test('a save the server does not allow says why and keeps what you typed', async () => {
+  const user = userEvent.setup();
+  const { actions } = stubActions(overridden, { save: async () => refuse("You are not on this language's team.") });
+  render(
+    <>
+      <AudioTextPanel documentVersionId="version-1" actions={actions} editor={textareaEditor} />
+      <Toaster />
+    </>,
+  );
+
+  const box = (await screen.findByLabelText('Audio text')) as HTMLTextAreaElement;
+  await user.clear(box);
+  await user.type(box, 'Moje verze.');
+  await user.click(screen.getByRole('button', { name: /^Save$/ }));
+
+  assert.ok(await screen.findByText("You are not on this language's team."));
+  assert.equal(box.value, 'Moje verze.');
 });
 
 test('saving over theirs is a second write that says so', async () => {

@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { returnRefusals } from '@/lib/action-refusal';
+import { returnRefusals } from '@/lib/return-refusals';
 import { authorize, ForbiddenError } from '@/lib/authorize';
 import { parseInput } from '@/lib/validation';
 import { languageScopeSchema } from '@/domain/user-language/user-language.types';
@@ -37,7 +37,7 @@ import {
 const PAGE_PATH = '/standard-translations';
 
 export async function createStandardTranslationAction(input: unknown) {
-  return returnRefusals(async () => {
+  return returnRefusals('createStandardTranslationAction', async () => {
     const { languageId } = parseInput(languageScopeSchema, input);
     const { user } = await authorize({ language: languageId, role: 'member' });
 
@@ -49,7 +49,7 @@ export async function createStandardTranslationAction(input: unknown) {
 }
 
 export async function updateStandardTranslationAction(id: string, input: unknown) {
-  return returnRefusals(async () => {
+  return returnRefusals('updateStandardTranslationAction', async () => {
     await authorize('authenticated');
     const { user } = await authorizeEntry(id);
 
@@ -61,7 +61,7 @@ export async function updateStandardTranslationAction(id: string, input: unknown
 }
 
 export async function deleteStandardTranslationAction(id: string) {
-  return returnRefusals(async () => {
+  return returnRefusals('deleteStandardTranslationAction', async () => {
     await authorize('authenticated');
     await authorizeEntry(id);
 
@@ -72,7 +72,7 @@ export async function deleteStandardTranslationAction(id: string) {
 
 /** The general entry a move would clash with, for the dialog to show beside this one. */
 export async function getStandardTranslationMoveConflictAction(id: string) {
-  return returnRefusals(async () => {
+  return returnRefusals('getStandardTranslationMoveConflictAction', async () => {
     await authorize('authenticated');
     await authorizeEntry(id);
 
@@ -81,7 +81,7 @@ export async function getStandardTranslationMoveConflictAction(id: string) {
 }
 
 export async function moveStandardTranslationToGeneralAction(id: string, input: unknown) {
-  return returnRefusals(async () => {
+  return returnRefusals('moveStandardTranslationToGeneralAction', async () => {
     await authorize('authenticated');
     const { user } = await authorizeEntry(id);
 

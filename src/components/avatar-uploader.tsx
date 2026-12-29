@@ -1,5 +1,6 @@
 'use client';
 
+import { actionErrorMessage } from '@/lib/action-error';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
 import { AVATAR_DIMENSION, AVATAR_MAX_BYTES, avatarRejectionReason } from '@/domain/user/user.avatar';
@@ -66,7 +67,7 @@ export function AvatarUploader({ name, image, email, enabled }: AvatarUploaderPr
         URL.revokeObjectURL(localPreview);
         setPreview(null);
       }
-      toast.error(error instanceof Error ? error.message : 'Failed to upload picture');
+      toast.error(actionErrorMessage(error, 'Failed to upload picture'));
     } finally {
       setBusy(null);
     }
@@ -82,7 +83,7 @@ export function AvatarUploader({ name, image, email, enabled }: AvatarUploaderPr
       toast.success('Profile picture removed');
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to remove picture');
+      toast.error(actionErrorMessage(error, 'Failed to remove picture'));
     } finally {
       setBusy(null);
     }
