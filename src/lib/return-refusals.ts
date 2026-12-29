@@ -49,7 +49,7 @@ export function createRefusalLog(deps: RefusalLogDeps) {
   return { logRefusal, returnRefusals };
 }
 
-export const { logRefusal, returnRefusals } = createRefusalLog({
+export const { returnRefusals } = createRefusalLog({
   getUser: getCurrentUser,
   write: (line, attributes) => {
     console.warn(line);
