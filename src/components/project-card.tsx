@@ -1,91 +1,82 @@
-'use client';
-
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { FileText, Globe, Users } from 'lucide-react';
-import Link from 'next/link';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import type { DashboardProject } from '@/domain/source-project/source-project.repository';
 import { buildProjectPath } from '@/domain/source-project/source-project-url';
+import { ArrowUpRight, FileText, Users } from 'lucide-react';
+import Link from 'next/link';
 
-interface ProjectCardProps {
-  project: {
-    id: string;
-    slug: string;
-    name: string;
-    description: string | null;
-    status: string;
-    _count: {
-      documents: number;
-      translationProjects: number;
-    };
-    translationProjects: {
-      id: string;
-      language: {
-        id: string;
-        name: string;
-        code: string;
-        /** The language team — everyone with access to this translation project. */
-        users: {
-          userId: string;
-        }[];
-      };
-    }[];
-  };
-}
-
-export default function ProjectCard({ project }: ProjectCardProps) {
-  const uniqueUserIds = new Set(project.translationProjects.flatMap((tp) => tp.language.users.map((u) => u.userId)));
-  const totalMembers = uniqueUserIds.size;
+export default function ProjectCard({ project }: { project: DashboardProject }) {
+  const href = buildProjectPath(project.slug);
+  const total = project.documents * project.languages.length;
 
   return (
-    <Link href={buildProjectPath(project.slug)}>
-      <Card className="hover:shadow-md transition-shadow cursor-pointer h-full">
-        <CardHeader className="pb-2">
-          <div className="flex items-start justify-between">
-            <CardTitle className="text-lg">{project.name}</CardTitle>
-            {project.status === 'COMPLETE' && (
-              <Badge variant="secondary">
-                Complete
-              </Badge>
-            )}
-          </div>
-          {project.description && <p className="text-sm text-muted-foreground line-clamp-2">{project.description}</p>}
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
-            <div className="flex items-center gap-1.5">
-              <FileText className="h-4 w-4" />
-              <span>{project._count.documents} documents</span>
+    <Card className="relative gap-4 rounded-xl py-4 shadow-none">
+      <CardHeader>
+        <CardTitle>
+          <Link
+            href={href}
+            className="group flex items-start justify-between gap-2 after:absolute after:inset-0 after:rounded-xl"
+          >
+            <bdi className="leading-snug wrap-anywhere group-hover:underline group-hover:underline-offset-4">
+              {project.name}
+            </bdi>
+            <ArrowUpRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
+        </CardTitle>
+        {project.description && (
+          <CardDescription className="text-pretty wrap-anywhere">{project.description}</CardDescription>
+        )}
+      </CardHeader>
+      <CardContent className="mt-auto grid grid-rows-[auto_auto_0.375rem] gap-2">
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
+          <span className="inline-flex items-center gap-1.5">
+            <FileText aria-hidden className="size-3.5" />
+            {project.documents} {project.documents === 1 ? 'document' : 'documents'}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Users aria-hidden className="size-3.5" />
+            {project.members} {project.members === 1 ? 'member' : 'members'}
+          </span>
+        </div>
+        {total ? (
+          <>
+            <div className="flex items-center justify-between gap-2 text-sm tabular-nums">
+              <span>
+                {project.deployed}/{total} {total === 1 ? 'translation' : 'translations'} deployed
+              </span>
+              <span className="font-medium">{Math.round((project.deployed * 100) / total)}%</span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <Globe className="h-4 w-4" />
-              <span>{project._count.translationProjects} languages</span>
-            </div>
-            {totalMembers > 0 && (
-              <div className="flex items-center gap-1.5">
-                <Users className="h-4 w-4" />
-                <span>{totalMembers} members</span>
-              </div>
-            )}
-          </div>
-          {project.translationProjects.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-3">
-              {project.translationProjects.map((tp) => {
-                const uniqueMembers = tp.language.users.length;
-                return (
-                  <Badge key={tp.id} variant="secondary" className="gap-1">
-                    {tp.language.name}
-                    {uniqueMembers > 0 && (
-                      <span className="text-muted-foreground">
-                        <Users className="inline h-3 w-3 ml-0.5" /> {uniqueMembers}
-                      </span>
-                    )}
-                  </Badge>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </Link>
+            <progress
+              className="h-1.5 w-full overflow-hidden rounded-full bg-muted accent-hue-violet [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-hue-violet [&::-moz-progress-bar]:bg-hue-violet"
+              aria-label={`Translations deployed for ${project.name}`}
+              value={project.deployed}
+              max={total}
+            />
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {project.documents ? 'No translation languages yet' : 'No documents yet'}
+          </p>
+        )}
+      </CardContent>
+      {project.languages.length > 0 && (
+        <CardFooter className="flex-wrap gap-2">
+          {project.languages.map((language) => (
+            <Badge
+              key={language.id}
+              variant="outline"
+              className="relative h-auto min-h-8 max-w-full rounded-sm transition-colors hover:underline hover:underline-offset-4"
+              render={<Link prefetch={false} href={`${href}?lang=${encodeURIComponent(language.code)}`} />}
+            >
+              <span className="wrap-anywhere whitespace-normal">{language.name}</span>
+              <span className="sr-only">
+                {' '}
+                board for {project.name}, {language.members} {language.members === 1 ? 'member' : 'members'}
+              </span>
+            </Badge>
+          ))}
+        </CardFooter>
+      )}
+    </Card>
   );
 }

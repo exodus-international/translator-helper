@@ -161,6 +161,7 @@ export async function notifyTranslatorAssignment(input: {
   versionId: string;
   actorId: string;
   previous: { userId: string | null; deadline: Date | null } | null;
+  reviewerNotifiedSeparately?: boolean;
 }) {
   await safely('translator assignment', async () => {
     const version = await loadVersion(input.versionId);
@@ -209,6 +210,7 @@ export async function notifyTranslatorAssignment(input: {
 
     // Without a review deadline of their own, the reviewer works to this one.
     if (
+      !input.reviewerNotifiedSeparately &&
       version.reviewerId &&
       !version.reviewDeadline &&
       version.reviewerId !== version.userId &&

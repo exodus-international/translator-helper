@@ -1,3 +1,4 @@
+import { userBrief } from '@/domain/user/user.select';
 import prisma from '@/lib/db';
 import type { Prisma } from '@/generated/prisma/client';
 import { DocumentType } from '@/generated/prisma/enums';
@@ -80,52 +81,97 @@ export async function listSourceProjectsPaginated(filters: {
   });
 }
 
-/** Access is language-based: a source project is visible once the user is
- * assigned to a language it is being translated into. */
+// A project can be visible through just one of its languages. Scope the
+// nested reads as well so other teams' assignments stay out of the result.
+function dashboardScope(userId: string, isAdmin: boolean) {
+  const language = { isSource: false, ...(!isAdmin && { users: { some: { userId } } }) };
+  const where = {
+    status: 'ACTIVE',
+    ...(!isAdmin && { translationProjects: { some: { language } } }),
+  } satisfies Prisma.SourceProjectWhereInput;
+  return { where, language };
+}
+
 export async function getSourceProjectsForUser(userId: string, isAdmin: boolean) {
-  return prisma.sourceProject.findMany({
-    where: {
-      status: 'ACTIVE',
-      ...(!isAdmin
-        ? {
-            translationProjects: {
-              some: {
-                language: {
-                  users: {
-                    some: {
-                      userId,
-                    },
-                  },
-                },
-              },
-            },
-          }
-        : {}),
-    },
-    orderBy: {
-      name: 'asc',
-    },
-    include: {
-      _count: {
+  const { where, language } = dashboardScope(userId, isAdmin);
+  const projects = await prisma.sourceProject.findMany({
+    where,
+    orderBy: { name: 'asc' },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      description: true,
+      _count: { select: { documents: true } },
+      translationProjects: {
+        where: { language },
+        orderBy: { language: { name: 'asc' } },
         select: {
-          documents: true,
-          translationProjects: true,
+          language: {
+            select: { id: true, name: true, code: true, users: { select: { userId: true } } },
+          },
         },
       },
+      documents: {
+        where: { versions: { some: { language, status: 'DEPLOYED' } } },
+        select: {
+          versions: { where: { language, status: 'DEPLOYED' }, select: { languageId: true } },
+        },
+      },
+    },
+  });
+
+  // Progress is per document and project language. Ignore versions left
+  // behind by a removed translation project, even for an administrator.
+  return projects.map(({ _count, translationProjects, documents, ...project }) => {
+    const members = new Set<string>();
+    const languages = translationProjects.map(({ language: { users, ...language } }) => {
+      for (const member of users) members.add(member.userId);
+      return { ...language, members: users.length };
+    });
+    const ids = new Set(languages.map((language) => language.id));
+    const deployed = documents.reduce(
+      (total, document) => total + document.versions.filter((version) => ids.has(version.languageId)).length,
+      0,
+    );
+    return { ...project, languages, members: members.size, documents: _count.documents, deployed };
+  });
+}
+
+export type DashboardProject = Awaited<ReturnType<typeof getSourceProjectsForUser>>[number];
+
+/** Only read the assignment details when someone opens the team queue. */
+export async function getTeamProjectsForUser(userId: string, isAdmin: boolean) {
+  const { where, language } = dashboardScope(userId, isAdmin);
+  return prisma.sourceProject.findMany({
+    where,
+    select: {
+      id: true,
+      slug: true,
+      name: true,
       translationProjects: {
+        where: { language },
+        select: { language: { select: { id: true, name: true, code: true } } },
+      },
+      // Start from documents: a language may still need a translation even
+      // when no version has been created. Never load the document bodies here.
+      documents: {
         select: {
           id: true,
-          languageId: true,
-          language: {
+          slug: true,
+          title: true,
+          type: true,
+          deadline: true,
+          versions: {
+            where: { language },
             select: {
-              id: true,
-              name: true,
-              code: true,
-              users: {
-                select: {
-                  userId: true,
-                },
-              },
+              languageId: true,
+              status: true,
+              deadline: true,
+              reviewDeadline: true,
+              updatedAt: true,
+              user: userBrief,
+              reviewer: userBrief,
             },
           },
         },

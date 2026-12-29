@@ -8,8 +8,8 @@ type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
 /**
  * Deterministic colour for a person, so the same name always gets the same
- * chip. Saturation and lightness stay in a narrow band that keeps white text
- * readable on top.
+ * chip. Keep perceptual lightness constant across hues so even yellows
+ * and greens have enough contrast for small white initials.
  */
 function getColorFromString(str: string): { bg: string; text: string } {
   let hash = 0;
@@ -18,10 +18,7 @@ function getColorFromString(str: string): { bg: string; text: string } {
   }
 
   const hue = Math.abs(hash) % 360;
-  const saturation = 65 + (Math.abs(hash) % 15); // 65-80%
-  const lightness = 45 + (Math.abs(hash) % 10); // 45-55%
-
-  return { bg: `hsl(${hue}, ${saturation}%, ${lightness}%)`, text: '#ffffff' };
+  return { bg: `oklch(0.5 0.14 ${hue})`, text: '#ffffff' };
 }
 
 function Avatar({

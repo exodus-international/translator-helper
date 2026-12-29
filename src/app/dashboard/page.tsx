@@ -1,5 +1,3 @@
-'use server';
-
 import { getVisibleAnnouncementsAction } from '@/domain/announcement/announcement.actions';
 import {
   getApprovedVersionsAction,
@@ -10,6 +8,7 @@ import { isUserOnboardedAction } from '@/domain/user/user.actions';
 import { getCurrentUser } from '@/lib/session';
 import { redirect } from 'next/navigation';
 import DashboardClient from './page.client';
+import { assignmentItem, sortWork } from './work';
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -32,10 +31,12 @@ export default async function DashboardPage() {
 
   return (
     <DashboardClient
+      key={user.id}
       user={user}
       projects={projects}
-      workVersions={workVersions}
-      approvedVersions={approvedVersions}
+      mine={sortWork(workVersions.map(assignmentItem), user.id)}
+      deploy={approvedVersions.map(assignmentItem)}
+      now={new Date().getTime()}
       announcements={announcements}
     />
   );

@@ -3,6 +3,8 @@
 import { userBrief } from '@/domain/user/user.select';
 import prisma from '@/lib/db';
 import { authorize } from '@/lib/authorize';
+import { parseInput } from '@/lib/validation';
+import { saveTeamAssignment, teamAssignmentSchema } from './team-assignment';
 import { DocumentStatus, Role } from '@/generated/prisma/enums';
 import { revalidatePath } from 'next/cache';
 import { isGitHubConfigured } from '@/lib/github-config';
@@ -132,11 +134,30 @@ export async function assignTranslatorToVersionAction(input: unknown) {
   return version;
 }
 
-/** Everything the signed-in user is assigned to translate. */
+/** The Team dashboard can change both assignments together, with the same permissions as the editors. */
+export async function updateTeamAssignmentAction(input: unknown) {
+  const changes = parseInput(teamAssignmentSchema, input);
+  const { user } = await authorize({ language: changes.languageId, role: 'manager' });
+  const reviewChanged = changes.reviewerId !== undefined || changes.reviewDeadline !== undefined;
+  if (reviewChanged) await authorize('admin');
+
+  const result = await saveTeamAssignment(changes, user.id);
+  if (result.error) return { error: result.error };
+  const { version, previous } = result;
+  const event = { versionId: version.id, actorId: user.id };
+  if (changes.userId !== undefined || changes.deadline !== undefined) {
+    await notifyTranslatorAssignment({ ...event, previous: previous ?? null, reviewerNotifiedSeparately: reviewChanged });
+  }
+  if (reviewChanged) {
+    await notifyReviewerAssignment({ ...event, previous: previous ?? { reviewerId: null, reviewDeadline: null } });
+  }
+  revalidatePath('/dashboard');
+  revalidatePath('/documents/[project]/[slug]/[lang]', 'page');
+  return { version };
+}
+
 /**
- * The current user's active work — versions they translate or review, minus
- * terminal statuses. The dashboard splits these into "needs you" and "waiting
- * on others" from each row's role and status.
+ * The current user's active work, including translations and reviews awaiting a handoff.
  */
 export async function getWorkVersionsForUserAction() {
   const { user } = await authorize('authenticated');

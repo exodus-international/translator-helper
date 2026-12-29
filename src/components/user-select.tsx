@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { UserAvatar } from '@/components/user-avatar';
 import { cn } from '@/lib/utils';
 
@@ -53,6 +53,7 @@ interface UserSelectProps {
   current?: SelectableUser | null;
   id?: string;
   disabled?: boolean;
+  allowUnassign?: boolean;
   className?: string;
 }
 
@@ -71,6 +72,7 @@ export function UserSelect({
   current,
   id,
   disabled,
+  allowUnassign,
   className,
 }: UserSelectProps) {
   const options = useMemo(() => {
@@ -92,12 +94,15 @@ export function UserSelect({
       <SelectTrigger id={id} className={cn('mt-1 w-full', className)}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent>
-        {options.map((user) => (
-          <SelectItem key={user.id} value={user.id}>
-            <UserOption user={user} />
-          </SelectItem>
-        ))}
+      <SelectContent className="max-w-[calc(100vw-2rem)] motion-reduce:transition-none">
+        <SelectGroup>
+          {allowUnassign && <SelectItem value="">Unassigned</SelectItem>}
+          {options.map((user) => (
+            <SelectItem key={user.id} value={user.id}>
+              <UserOption user={user} />
+            </SelectItem>
+          ))}
+        </SelectGroup>
       </SelectContent>
     </Select>
   );
