@@ -63,3 +63,9 @@ run against the test database.
 palette built from each clip and no dithering. Override with `GIF_FPS` and
 `GIF_WIDTH`. Page transitions dominate the file size, so keep scenes short:
 10–20 seconds lands at 1–4 MB.
+
+## Films
+
+For a big feature, `demos/film/` makes a captioned video instead of a GIF: title
+cards, chapters, zooms and highlights around the real app. See
+[demos/film/README.md](film/README.md).

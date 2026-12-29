@@ -1,0 +1,329 @@
+<!doctype html>
+<!--
+  Draws the film: the recorded frames in a window, and around them the camera,
+  pointer, highlights, captions and cards. Everything on screen is worked out
+  from the time alone, so frames can be rendered in any order and in parallel
+  (see render.ts).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Geist:wght@400;500;600&display=block"
+    />
+    <style>
+      :root {
+        --ink: #1f1a17;
+        --soft: #6f655e;
+        --paper: #f6f2ec;
+        --brand: #fe5a25;
+        --violet: #6d4bd1;
+      }
+      * { box-sizing: border-box; margin: 0; }
+      body {
+        width: 1920px; height: 1080px; overflow: hidden; position: relative;
+        background: radial-gradient(1400px 900px at 50% 30%, #fdfbf8, var(--paper) 70%, #efe8de);
+        color: var(--ink); font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased;
+      }
+      #window {
+        position: absolute; left: 268px; top: 40px; width: 1384px; height: 865px; overflow: hidden;
+        border-radius: 16px; background: #fff;
+        box-shadow: 0 0 0 1px rgba(60, 40, 20, 0.1), 0 30px 70px -20px rgba(60, 40, 20, 0.35);
+      }
+      #world { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; }
+      #world img { position: absolute; inset: 0; width: 1440px; height: 900px; }
+      #world svg { position: absolute; left: 0; top: 0; overflow: visible; }
+      #captions { position: absolute; left: 268px; top: 934px; width: 1384px; display: flex; justify-content: space-between; }
+      #caption h2 { font: 500 42px/1.15 Alegreya, serif; letter-spacing: -0.005em; }
+      #caption { max-width: 1080px; }
+      #caption p { margin-top: 8px; font-size: 23px; line-height: 1.35; color: var(--soft); }
+      #chapters { display: flex; flex-direction: column; gap: 5px; padding-top: 4px; width: 270px; }
+      #chapters div { font-size: 17px; line-height: 23px; color: #b3a99f; padding-left: 16px; position: relative; }
+      #chapters i { position: absolute; left: 0; top: 3px; width: 4px; height: 17px; border-radius: 2px; background: #ded5ca; overflow: hidden; }
+      #chapters b { position: absolute; left: 0; top: 0; width: 100%; background: var(--brand); border-radius: 2px; }
+      .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; opacity: 0; background: radial-gradient(1400px 900px at 50% 30%, #fdfbf8, var(--paper) 70%, #efe8de); }
+      .card h1 { font: 500 104px/1.05 Alegreya, serif; letter-spacing: -0.015em; }
+      .card h1.small { font-size: 72px; }
+      .card .lead { margin-top: 26px; font-size: 32px; line-height: 1.4; color: var(--soft); }
+      .card .eyebrow { font-size: 22px; font-weight: 500; color: var(--brand); margin-bottom: 18px; }
+      .card .mark { width: 108px; height: 108px; margin-bottom: 36px; }
+      .versions { display: flex; gap: 32px; margin: 58px 0 54px; }
+      .versions figure { width: 480px; padding: 32px 34px 36px; text-align: left; background: #fff; border-radius: 14px; box-shadow: 0 0 0 1px rgba(60, 40, 20, 0.09), 0 18px 40px -22px rgba(60, 40, 20, 0.35); }
+      .versions figcaption { font-size: 19px; color: var(--soft); margin-bottom: 14px; }
+      .versions blockquote { font: italic 400 31px/1.4 Alegreya, serif; }
+      .versions mark { background: #fdecc8; color: inherit; border-radius: 4px; padding: 0 4px; margin: 0 -4px; box-shadow: inset 0 -2px #d9921f; }
+      .points { margin-top: 54px; display: grid; gap: 22px; text-align: left; font-size: 30px; line-height: 1.35; }
+      .points li { list-style: none; padding-left: 34px; position: relative; }
+      .points li::before { content: ''; position: absolute; left: 0; top: 11px; width: 16px; height: 16px; border-radius: 50%; background: var(--violet); }
+      .points strong { font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div id="window">
+      <div id="world">
+        <img id="frame" /><img id="previous" />
+        <svg width="1440" height="900">
+          <path id="dim" fill="#1a1410" fill-rule="evenodd" />
+          <g id="rings" fill="none" stroke="#fe5a25"></g>
+          <circle id="pulse" fill="#fe5a25" />
+          <path
+            id="pointer"
+            d="M4 2l14 10.5-6.2 1.1 3.9 7.4-2.9 1.5-3.9-7.5L4 19.5z"
+            fill="#111"
+            stroke="#fff"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+            style="filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35))"
+          />
+        </svg>
+      </div>
+    </div>
+    <div id="captions">
+      <div id="caption"><h2></h2><p></p></div>
+      <div id="chapters"></div>
+    </div>
+
+    <section class="card" data-card="title">
+      <img class="mark" src="../../src/app/icon.svg" alt="" data-step="0" />
+      <h1 data-step="0.25">Standard translations</h1>
+      <p class="lead" data-step="0.6">Prayers and phrases your team translates once,<br />and every document uses.</p>
+    </section>
+    <section class="card" data-card="problem">
+      <h1 class="small" data-step="0">One prayer, a new translation every time</h1>
+      <div class="versions">
+        <figure data-step="0.7">
+          <figcaption>Day 3</figcaption>
+          <blockquote>Slava Ocu i Sinu i Duhu Svetomu, kako bijaše na početku, tako i sada i vazda…</blockquote>
+        </figure>
+        <figure data-step="1.3">
+          <figcaption>Day 21</figcaption>
+          <blockquote>Slava Ocu i Sinu i Duhu <mark>Svetome</mark>, kako <mark>je bilo</mark> na početku, tako i sada i <mark>uvijek</mark>…</blockquote>
+        </figure>
+        <figure data-step="1.9">
+          <figcaption>Fraternity meeting</figcaption>
+          <blockquote>Slava Ocu, Sinu i <mark>Svetom Duhu</mark>, kako bijaše <mark>u</mark> početku, <mark>sada i uvijek</mark>…</blockquote>
+        </figure>
+      </div>
+      <p class="lead" style="margin: 0" data-step="3.4">Now your team decides the wording once.</p>
+    </section>
+    <section class="card" data-card="end">
+      <h1 class="small" data-step="0">Decide it once. Use it everywhere.</h1>
+      <ul class="points">
+        <li data-step="0.6"><strong>AI translation</strong> uses your wording as written</li>
+        <li data-step="1.0"><strong>The editor</strong> shows where a translation differs</li>
+        <li data-step="1.4"><strong>Scripture</strong> still always comes from your Bible</li>
+      </ul>
+      <p class="lead" style="margin-top: 58px" data-step="2.4">Open <strong style="color: var(--ink); font-weight: 600">Standard translations</strong> in the sidebar to start your dictionary.</p>
+    </section>
+
+    <script>
+      const WINDOW = { width: 1384, height: 865 };
+      const $ = (selector) => document.querySelector(selector);
+      const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
+      const ease = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
+      /** 0 to 1 over `length` seconds from `start`. */
+      const ramp = (t, start, length) => ease(clamp((t - start) / length));
+
+      let log, clock, tracks, points;
+
+      /** Loads a recording and returns the film's length in seconds. */
+      window.load = async (recording) => {
+        log = recording;
+        clock = filmClock(log);
+        const of = (type) => log.events.filter((event) => event.type === type).map((e) => ({ ...e, at: clock(e.t) }));
+        const length = clock(log.end);
+        const frames = log.frames.map((frame) => ({ ...frame, at: clock(frame.t) }));
+        tracks = {
+          frames,
+          captions: of('caption'),
+          spots: of('spot'),
+          presses: of('press'),
+          cards: of('card').flatMap((card, i, all) =>
+            card.name ? [{ name: card.name, from: card.at, to: all[i + 1].at }] : [],
+          ),
+          cuts: of('cut').map((cut) => cut.at),
+          camera: cameraMoves(of('camera')),
+          length,
+        };
+        points = of('move');
+        $('#chapters').innerHTML = log.chapters.map((name) => `<div><i><b></b></i>${name}</div>`).join('');
+        tracks.chapters = log.chapters.map((_, index) => {
+          const starts = (n) => tracks.captions.find((caption) => caption.chapter === n)?.at;
+          return { from: starts(index), to: starts(index + 1) ?? tracks.cards.at(-1).from };
+        });
+        await document.fonts.load('500 42px Alegreya');
+        await document.fonts.load('italic 400 31px Alegreya');
+        await Promise.all([400, 500, 600].map((weight) => document.fonts.load(`${weight} 20px Geist`)));
+        await document.fonts.ready;
+        return length;
+      };
+
+      /** Real time to film time: cuts take none, and sped-up stretches take less. */
+      function filmClock({ frames, events }) {
+        const start = events.find((event) => event.type === 'card').t;
+        const edits = events
+          .filter((event) => event.type === 'cut' || event.type === 'speed')
+          .map((event) => ({ from: Math.max(event.t, start), to: event.until, rate: event.type === 'cut' ? 0 : 1 / event.factor }))
+          .filter((edit) => edit.to > edit.from);
+        return (t) => {
+          let film = t - start;
+          for (const { from, to, rate } of edits) film -= (clamp(t, from, to) - from) * (1 - rate);
+          return film / 1000;
+        };
+      }
+
+      function cameraMoves(events) {
+        const whole = { x: 720, y: 450, scale: WINDOW.width / 1440 };
+        return events.map(({ at, rect }) => {
+          if (!rect) return { at, to: whole };
+          const room = 1.22;
+          const fit = Math.min(WINDOW.width / (rect.width * room), WINDOW.height / (rect.height * room));
+          const scale = clamp(fit, whole.scale, 1.75);
+          const half = { x: WINDOW.width / scale / 2, y: WINDOW.height / scale / 2 };
+          return {
+            at,
+            to: {
+              x: clamp(rect.x + rect.width / 2, half.x, 1440 - half.x),
+              y: clamp(rect.y + rect.height / 2, half.y, 900 - half.y),
+              scale,
+            },
+          };
+        });
+      }
+
+      function cameraAt(t) {
+        let view = { x: 720, y: 450, scale: WINDOW.width / 1440 };
+        for (const move of tracks.camera) {
+          if (move.at > t) break;
+          const p = ramp(t, move.at, 1.1);
+          view = Object.fromEntries(Object.keys(view).map((key) => [key, view[key] + (move.to[key] - view[key]) * p]));
+        }
+        return view;
+      }
+
+      const lastBefore = (list, t) => {
+        let low = 0;
+        let high = list.length;
+        while (low < high) {
+          const middle = (low + high) >> 1;
+          if (list[middle].at <= t) low = middle + 1;
+          else high = middle;
+        }
+        return low - 1;
+      };
+
+      /** Everything on screen at `t`; equal states give equal frames. */
+      window.stateAt = (t) => {
+        const round = (value, digits = 3) => Number(value.toFixed(digits));
+        const state = {};
+        const index = Math.max(0, lastBefore(tracks.frames, t));
+        state.frame = tracks.frames[index].file;
+        // A cut dissolves from the last thing seen before it.
+        const cut = tracks.cuts.filter((at) => at <= t && at > 0.1).at(-1);
+        if (cut !== undefined && t - cut < 0.5) {
+          const before = tracks.frames.filter((frame) => frame.at < cut).at(-1);
+          state.previous = { file: before?.file ?? state.frame, opacity: round(1 - ramp(t, cut, 0.5)) };
+        }
+        const camera = cameraAt(t);
+        state.camera = [round(camera.x), round(camera.y), round(camera.scale, 5)];
+
+        const spot = tracks.spots.filter((event) => event.at <= t).at(-1);
+        if (spot) {
+          const shown = spot.rects.length ? spot : tracks.spots[tracks.spots.indexOf(spot) - 1];
+          const p = ramp(t, spot.at, 0.45);
+          const opacity = round(spot.rects.length ? p : 1 - p);
+          if (shown && opacity > 0) state.spot = { rects: shown.rects, opacity };
+        }
+
+        const move = lastBefore(points, t);
+        if (move >= 0) {
+          const [a, b] = [points[move], points[move + 1]];
+          const p = b && b.at - a.at < 0.08 && b.at > a.at ? (t - a.at) / (b.at - a.at) : 0;
+          state.pointer = [round(a.x + (p ? (b.x - a.x) * p : 0), 1), round(a.y + (p ? (b.y - a.y) * p : 0), 1)];
+        }
+        const press = tracks.presses.filter((event) => event.at <= t).at(-1);
+        if (press && t - press.at < 0.55) state.pulse = round((t - press.at) / 0.55);
+
+        const captionIndex = lastBefore(tracks.captions, t);
+        if (captionIndex >= 0) {
+          const { title, body, at, chapter } = tracks.captions[captionIndex];
+          const next = tracks.captions[captionIndex + 1]?.at ?? Infinity;
+          state.caption = { title, body, chapter, shown: round(Math.min(ramp(t, at + 0.05, 0.45), 1 - ramp(t, next - 0.22, 0.22))) };
+        }
+        state.chapters = tracks.chapters.map(({ from, to }) => round(clamp((t - from) / (to - from)), 2));
+
+        const card = tracks.cards.find(({ from, to }) => t >= from - 0.01 && t < to + 0.6);
+        if (card) {
+          const first = card === tracks.cards[0];
+          const last = card === tracks.cards.at(-1);
+          const followed = tracks.cards.some(({ from }) => Math.abs(from - card.to) < 0.2);
+          state.card = {
+            name: card.name,
+            // Cards that follow each other swap their words; the paper behind them stays.
+            opacity: round(Math.min(first ? 1 : cardAfterCard(card) ? 1 : ramp(t, card.from, 0.6), last || followed ? 1 : 1 - ramp(t, card.to, 0.6))),
+            time: round(Math.min(t - card.from, 6), 3),
+            words: round(followed ? 1 - ramp(t, card.to - 0.35, 0.35) : 1),
+          };
+        }
+        return state;
+      };
+
+      const cardAfterCard = (card) => tracks.cards.some(({ to }) => Math.abs(to - card.from) < 0.2);
+
+      async function show(image, file) {
+        const src = `../output/film/frames/${file}`;
+        if (image.getAttribute('src') !== src) image.setAttribute('src', src);
+        await image.decode();
+      }
+
+      window.draw = async (state) => {
+        await show($('#frame'), state.frame);
+        if (state.previous) await show($('#previous'), state.previous.file);
+        $('#previous').style.opacity = state.previous?.opacity ?? 0;
+        const [x, y, scale] = state.camera;
+        $('#world').style.transform = `translate(${WINDOW.width / 2 - x * scale}px, ${WINDOW.height / 2 - y * scale}px) scale(${scale})`;
+
+        const pad = 7;
+        const rects = (state.spot?.rects ?? []).map((r) => ({ x: r.x - pad, y: r.y - pad, w: r.width + pad * 2, h: r.height + pad * 2 }));
+        const hole = ({ x, y, w, h }, r = 9) =>
+          `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
+        $('#dim').setAttribute('d', rects.length ? `M-50 -50h1540v1000h-1540z${rects.map((r) => hole(r)).join('')}` : '');
+        $('#dim').style.opacity = 0.3 * (state.spot?.opacity ?? 0);
+        $('#rings').innerHTML = rects.map((r) => `<path d="${hole(r)}" />`).join('');
+        $('#rings').style.opacity = state.spot?.opacity ?? 0;
+        $('#rings').setAttribute('stroke-width', 2.5 / scale);
+
+        const [px, py] = state.pointer ?? [-100, -100];
+        // The pointer keeps its size on screen while the camera zooms.
+        const size = 1.25 / scale;
+        $('#pointer').setAttribute('transform', `translate(${px - 4 * size} ${py - 2 * size}) scale(${size})`);
+        $('#pulse').setAttribute('cx', px);
+        $('#pulse').setAttribute('cy', py);
+        $('#pulse').setAttribute('r', state.pulse === undefined ? 0 : (8 + 22 * state.pulse) / scale);
+        $('#pulse').style.opacity = state.pulse === undefined ? 0 : 0.45 * (1 - state.pulse);
+
+        $('#caption h2').textContent = state.caption?.title ?? '';
+        $('#caption p').textContent = state.caption?.body ?? '';
+        $('#caption').style.opacity = state.caption?.shown ?? 0;
+        $('#caption').style.transform = `translateY(${10 * (1 - (state.caption?.shown ?? 0))}px)`;
+        document.querySelectorAll('#chapters div').forEach((row, index) => {
+          row.style.color = state.caption?.chapter === index ? 'var(--ink)' : '';
+          row.querySelector('b').style.height = `${state.chapters[index] * 100}%`;
+        });
+
+        document.querySelectorAll('.card').forEach((card) => {
+          const on = card.dataset.card === state.card?.name;
+          card.style.opacity = on ? state.card.opacity : 0;
+          if (!on) return;
+          card.querySelectorAll('[data-step]').forEach((part) => {
+            const p = ramp(state.card.time, 0.15 + Number(part.dataset.step), 0.7) * state.card.words;
+            part.style.opacity = p;
+            part.style.transform = `translateY(${16 * (1 - p)}px)`;
+          });
+        });
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      };
+    </script>
+  </body>
+</html>
