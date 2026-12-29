@@ -342,6 +342,73 @@ test('every entry of a draft AI translation has just filled in is used', () => {
   }
 });
 
+// ─── A translation out of step with the source ────────────
+
+const DAY_EN = `# Prayer\n\nLet us begin today together.\n\n${TWO_EN}\n\nSome closing words for the men.\n\n${SIGN_OF_THE_CROSS_EN}\n\nPray the Hail Mary for your brothers.`;
+const DAY_HR = `# Molitva\n\nZapočnimo danas zajedno.\n\n${TWO_HR}\n\nNekoliko završnih riječi za muškarce.\n\n${SIGN_OF_THE_CROSS_HR}\n\nMolite Zdravo Mariju za svoju braću.`;
+const DAY = [entry(TWO_EN, TWO_HR), entry(SIGN_OF_THE_CROSS_EN, SIGN_OF_THE_CROSS_HR), entry('Hail Mary', 'Zdravo Marija')];
+const OUT_OF_STEP: Array<[string, string]> = [
+  ['a blank line more', DAY_HR.replace('Započnimo', '\nZapočnimo')],
+  ['a blank line less', DAY_HR.replace('Molitva\n\n', 'Molitva\n')],
+  ['a paragraph split in two', DAY_HR.replace('završnih riječi', 'riječi.\n\nZavršnih')],
+  ['a paragraph more', DAY_HR.replace('Nekoliko', 'Danas je blagdan.\n\nNekoliko')],
+  ['a paragraph missing', DAY_HR.replace('Započnimo danas zajedno.\n\n', '')],
+];
+for (const [name, translation] of OUT_OF_STEP) {
+  test(`${name} above them leaves the standard texts below found`, () => {
+    assert.deepEqual(states(DAY_EN, translation, DAY), ['used', 'used', 'used']);
+    // And one written differently is replaced where it is, the rest untouched.
+    const wrong = translation.replace('Duha Svetoga', 'Duha Presvetoga');
+    assert.deepEqual(states(DAY_EN, wrong, DAY), ['used', 'changed', 'used']);
+    assert.equal(apply(DAY_EN, wrong, DAY), translation);
+  });
+}
+
+for (const [sourceText, targetText, above] of [
+  ['Glory be to the Father and to the Son.', 'Sláva Otci i Synu.', 'Read.'],
+  ['Jesus, I trust in you.', 'Ježíši, důvěřuji ti.', 'Pray.'],
+]) {
+  for (const [layout, separator] of [
+    ['line by line', '\n'],
+    ['with blank lines', '\n\n'],
+  ]) {
+    test(`a line of another length above and a paragraph more below don’t hide "${targetText}", ${layout}`, () => {
+      const source = ['Intro', above, sourceText, '- Call your anchor.'].join(separator);
+      const translation = [
+        'Úvod',
+        'Dnes si v klidu přečti celou kapitolu knihy Exodus a přemýšlej o ní s bratry.',
+        targetText,
+        'Tady je dodatek pro bratry.',
+        '- Zavolej kotvě.',
+      ].join(separator);
+
+      const [item] = check(source, translation, [entry(sourceText, targetText)]);
+
+      assert.equal(item.state, 'used');
+      assert.equal(at(translation, item.range), targetText);
+    });
+  }
+}
+
+test('an item says which lines of the translation it is on', () => {
+  const [glory] = check(DAY_EN, DAY_HR.replace('Započnimo', '\nZapočnimo'), DAY);
+
+  assert.deepEqual([glory.source.firstLine, glory.source.lastLine, glory.lines], [5, 6, { first: 6, last: 7 }]);
+});
+
+test('a standard text left out is missing, not taken from its neighbours', () => {
+  const without = DAY_HR.replace(`${SIGN_OF_THE_CROSS_HR}\n\n`, '').replace('Započnimo', '\nZapočnimo');
+
+  assert.deepEqual(states(DAY_EN, without, DAY), ['used', 'missing', 'used']);
+});
+
+test('a term in the second half of a paragraph split in two is used', () => {
+  const translation = 'Dugo smo šutjeli i slušali jedni druge ovoga jutra.\n\nMolite sada Zdravo Mariju.\n\nMir s vama.';
+
+  const source = 'We were silent for long and listened to each other this morning. Now pray the Hail Mary.\n\nPeace be with you.';
+  assert.deepEqual(states(source, translation, [DAY[2]]), ['used']);
+});
+
 // ─── Occurrences ──────────────────────────────────────────
 
 test('each occurrence is an item of its own, in source order, matched to its own place', () => {

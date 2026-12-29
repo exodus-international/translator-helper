@@ -54,6 +54,7 @@ function item(
     kind,
     state,
     source: { from: 0, to: 0, firstLine: lines[0], lastLine: lines[1] },
+    lines: null,
     range: state === 'missing' ? null : { from, to: from + text.length },
     diff: null,
     changedWords: state === 'changed' ? 1 : 0,
@@ -137,7 +138,7 @@ test('each item is listed with its state, its name and where it is', () => {
       'Usedznakom križaLine 3 · term',
       'ChangedGlory BeLine 5 · 1 word differsUse',
       'ChangedKakoLine 6 · 1 word differsUse',
-      'MissingExodus 90In the source on line 9, not found on the same line of the translation',
+      'MissingExodus 90In the source on line 9, not found at that place in the translation',
     ],
   );
   screen.getByText('3 to check');
@@ -344,16 +345,16 @@ test('the panel checks the translation again only after a pause in typing', asyn
   render(
     <Store>
       <StandardCheckPanel host={host('Begin with the Sign of the Cross.')} open onOpenChange={() => {}} />
-      <TypeIn text="Započni znakom križa." />
+      <TypeIn text="Započni u tišini." />
     </Store>,
   );
   const state = () => within(screen.getByRole('list', { name: 'Standard translations' })).getAllByRole('listitem')[0];
-  assert.match(state().textContent ?? '', /Missing/);
+  assert.match(state().textContent ?? '', /Used/);
 
   await user.click(screen.getByRole('button', { name: 'Type' }));
   // Typing doesn't wait on a check of the whole document.
-  assert.match(state().textContent ?? '', /Missing/);
-  await waitFor(() => assert.match(state().textContent ?? '', /Used/), { timeout: 2_000 });
+  assert.match(state().textContent ?? '', /Used/);
+  await waitFor(() => assert.match(state().textContent ?? '', /Missing/), { timeout: 2_000 });
 });
 
 test('writing in a standard text on another number of lines says so', async () => {

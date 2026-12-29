@@ -1,10 +1,11 @@
 import { stripLayout, type LayoutPart } from '@/domain/standard-translation/match-form';
+import { pairLines, type LineRange } from '@/lib/pair-lines';
 
 /** What the add dialog starts from when a translator picks out source text. */
 export interface StandardPrefill {
   /** The selected source text, wording only. */
   sourceText: string;
-  /** The translation's lines the selection covers, wording only; empty when it has none of them. */
+  /** The translation of the lines the selection covers, wording only; empty when there is none. */
   targetText: string;
   /** What `stripLayout` took out of either text, each part once. */
   removed: LayoutPart[];
@@ -64,10 +65,9 @@ function onlyTrailingLayout(text: string): boolean {
  * The add dialog's starting texts for a selection of `source` from `from` to
  * `to`, with `translation` beside it.
  *
- * A translation is written line for line against its source (`align-lines`),
- * so the translation of the selected text is on the same lines: those lines,
- * whole, are taken as the standard translation, and the hint names them so
- * the translator checks the guess before saving it.
+ * The lines that translate the selected ones (`pairLines`), whole, are taken as
+ * the standard translation, and the hint names them so the translator checks
+ * the guess before saving it.
  *
  * A selection usually stops at the wording, short of the markers around it --
  * `> *` before the first line, `*` and a pause marker after the last. Left in,
@@ -101,19 +101,41 @@ export function standardPrefill({
     to > from && source[to - 1] === '\n' ? lineOf(source, to) - 1 : lineOf(source, to),
   );
 
-  const translationLines = translation.split('\n');
-  const takenTo = Math.min(lastLine, translationLines.length);
-  const targetStripped = stripLayout(translationLines.slice(firstLine - 1, takenTo).join('\n'), {
-    translationOf: source.split('\n').slice(firstLine - 1, lastLine).join('\n'),
-  });
-  const taken = targetStripped.text.trim() !== '';
+  const sourceLines = source.split('\n');
+  const lines = linesTranslating(source, translation, firstLine, lastLine);
+  const targetStripped = stripLayout(
+    lines ? translation.split('\n').slice(lines.first - 1, lines.last).join('\n') : '',
+    { translationOf: sourceLines.slice(firstLine - 1, lastLine).join('\n') },
+  );
 
   return {
     sourceText: sourceStripped.text,
     targetText: targetStripped.text,
     removed: [...new Set([...sourceStripped.removed, ...targetStripped.removed])],
-    hint: taken ? `Taken from ${lineSpan(firstLine, takenTo)} of the translation. Check it before saving.` : null,
+    hint:
+      lines && targetStripped.text.trim() !== ''
+        ? `Taken from ${lineSpan(lines.first, lines.last)} of the translation. Check it before saving.`
+        : null,
   };
+}
+
+/**
+ * The translation's lines paired with the source's `firstLine` to `lastLine`,
+ * and those running on from them in the same paragraph that no source line is
+ * paired with: a prayer may take more lines than its source. Null when none is.
+ */
+function linesTranslating(source: string, translation: string, firstLine: number, lastLine: number): LineRange | null {
+  const { toTranslation, between } = pairLines(source, translation);
+  const paired = Array.from(toTranslation.subarray(firstLine, lastLine + 1)).filter(Boolean);
+  const within = between(firstLine, lastLine);
+  if (paired.length === 0 || !within) return null;
+  const lines = translation.split('\n');
+  const hasWording = (line: number) => /[^\s>]/.test(lines[line - 1]);
+  let first = paired[0];
+  let last = paired[paired.length - 1];
+  while (first > within.first && hasWording(first) && hasWording(first - 1)) first--;
+  while (last < within.last && hasWording(last) && hasWording(last + 1)) last++;
+  return { first, last };
 }
 
 /** The 1-based line `offset` is on. */

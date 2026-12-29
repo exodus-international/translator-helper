@@ -4,7 +4,7 @@ import { standardPrefill } from './standard-selection-prefill';
 
 /**
  * What the add dialog starts from when source text is selected: the selection's
- * wording, the translation's same lines, and where those lines came from.
+ * wording, the translation's matching lines, and where those lines came from.
  */
 
 const SOURCE = [
@@ -49,7 +49,7 @@ describe('standardPrefill', () => {
     assert.equal(targetOf('Our Father'), 'Oče náš');
   });
 
-  it('takes the wording of a selection inside the markers, and the same lines of the translation', () => {
+  it('takes the wording of a selection inside the markers, and the matching lines of the translation', () => {
     const prefill = standardPrefill({
       source: SOURCE,
       ...select(
@@ -131,4 +131,23 @@ test('layout around the selection still widens it, and anything else does not', 
   const inline = standardPrefill({ source, from: 34, to: 43, translation: 'x\nReci: Slava. Sad.' });
   assert.equal(inline.sourceText, 'Glory be.');
   assert.deepEqual(inline.removed, []);
+});
+
+test('a translation out of step with the source is taken from the lines that translate the selection', () => {
+  const targetOf = (translation: string, text: string) => {
+    const { targetText, hint } = standardPrefill({ source: SOURCE, ...select(text), translation });
+    return [targetText, hint];
+  };
+  const shifted = TRANSLATION.replace('\n', '\n\n\n');
+  assert.deepEqual(targetOf(shifted, 'Close by reading Psalm 46:10 slowly.'), [
+    'Završi polaganim čitanjem Ps 46,11.',
+    'Taken from line 10 of the translation. Check it before saving.',
+  ]);
+
+  // The prayer on three lines, where the source has two.
+  const longer = TRANSLATION.replace('na početku, ', 'na početku,*\n> *');
+  assert.deepEqual(targetOf(longer, SOURCE.split('\n').slice(4, 6).join('\n')), [
+    'Slava Ocu i Sinu i Duhu Svetomu.\nKako bijaše na početku,\ntako i sada i vazda i u vijeke vjekova. Amen.',
+    'Taken from lines 5–7 of the translation. Check it before saving.',
+  ]);
 });

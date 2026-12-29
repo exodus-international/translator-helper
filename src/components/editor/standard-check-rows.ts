@@ -15,16 +15,22 @@ export function standardRowName(item: StandardRowItem): string {
   return item.kind === 'term' ? item.entry.targetText : entryLabel(item.entry);
 }
 
+function lineSpan(first: number, last: number): string {
+  return first === last ? `line ${first}` : `lines ${first}–${last}`;
+}
+
 /** The line under a row's name: where the entry is, and what is wrong with it if anything is. */
 export function standardRowDetail(item: StandardRowItem): string {
   const { firstLine, lastLine } = item.source;
-  const lines = firstLine === lastLine ? `line ${firstLine}` : `lines ${firstLine}–${lastLine}`;
-  // Says where it was looked for: the same words on another line don't count.
-  if (item.state === 'missing') {
-    return `In the source on ${lines}, not found on the same ${firstLine === lastLine ? 'line' : 'lines'} of the translation`;
-  }
+  const lines = lineSpan(firstLine, lastLine);
+  // Says where it was looked for: the same words elsewhere don't count.
+  if (item.state === 'missing') return `In the source on ${lines}, not found at that place in the translation`;
 
-  const where = `${lines[0].toUpperCase()}${lines.slice(1)}`;
+  // The translation's own lines, where its numbers have moved away from the source's.
+  const moved = item.lines && (item.lines.first !== firstLine || item.lines.last !== lastLine);
+  const where = moved
+    ? `Source ${lines}, translation ${lineSpan(item.lines!.first, item.lines!.last)}`
+    : `${lines[0].toUpperCase()}${lines.slice(1)}`;
   if (item.state === 'used') return `${where} · ${item.kind}`;
   const words = item.changedWords;
   // Changed with no word to count: the words are the same, written differently.
