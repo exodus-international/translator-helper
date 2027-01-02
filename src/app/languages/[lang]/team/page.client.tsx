@@ -237,6 +237,7 @@ export default function LanguageTeamClient({ language, canAdminister, members, u
                 </div>
 
                 <RoleSelect
+                  label={`Role of ${member.user.name}`}
                   value={member.role}
                   disabled={pending === member.userId}
                   onChange={(role) => handleRoleChange(member, role)}
@@ -339,7 +340,9 @@ function RoleSelect({
   value,
   onChange,
   disabled,
+  label,
 }: {
+  label?: string;
   value: ProjectRole;
   onChange: (role: ProjectRole) => void;
   disabled?: boolean;
@@ -351,7 +354,7 @@ function RoleSelect({
       onValueChange={(v) => onChange((v ?? value) as ProjectRole)}
       items={PROJECT_ROLE_LABELS}
     >
-      <SelectTrigger className="h-9">
+      <SelectTrigger className="h-9" aria-label={label}>
         <SelectValue placeholder="Select role" />
       </SelectTrigger>
       <SelectContent>

@@ -239,6 +239,6 @@ the status control is named `Document status: <status>`, the editor panes are te
 - **Deploy** — an approved translation deployed against the stubbed GitHub API, its pull request
   merged and linked, and a translator not offered deploy at all
 - **Administration happy paths** — creating a document by typing and by upload, creating a source
-  project, creating an invitation, and the empty states of a new project and a new language
+  project, creating an invitation for a translator and one for a reviewer, and the empty states of a new project and a new language
 
 Still to come from the measured top fifth: language switching, label toggle, and download.

@@ -14,3 +14,19 @@ Feature: Invitations
     Then I should be asked to complete my profile
     When I continue to the dashboard
     Then I should be on the dashboard
+
+  @admin @business-critical
+  Scenario: Someone invited as a reviewer joins as a reviewer
+    Given I visit "/admin/users"
+    When I create a "Reviewer" invitation for "French"
+    Then I should be given an invitation link
+    And the newest invitation should be listed as "Reviewer"
+    When I open the invitation link signed out
+    And I register as "invited-reviewer@example.org" with the name "Pozvany Recenzent"
+    Then I should be asked to complete my profile
+    When I continue to the dashboard
+    Then I should be on the dashboard
+    When I sign out
+    And I am signed in fresh as "admin@example.org"
+    And I visit "/languages/fr/team"
+    Then "Pozvany Recenzent" should have the role "Reviewer" on the team
