@@ -15,7 +15,7 @@ import {
   rollbackInvitationUse,
 } from './invitation.repository';
 import { setUserLanguages } from '@/domain/user-language/user-language.repository';
-import { createInvitationSchema, invitationExpiry, registerWithInviteSchema } from './invitation.types';
+import { createInvitationSchema, invitationExpiry, registerWithInviteSchema, type InvitationPreview } from './invitation.types';
 import { validateInvitationToken } from './invitation.validation';
 
 export async function createInvitationAction(input: unknown) {
@@ -54,7 +54,7 @@ export async function revokeInvitationAction(id: string) {
 
 export async function validateInvitationTokenAction(
   token: string,
-): Promise<{ valid: true; inviterName: string } | { valid: false; reason: string }> {
+): Promise<InvitationPreview> {
   const invitation = await findInvitationByToken(token);
   const result = validateInvitationToken(invitation);
 
@@ -65,6 +65,8 @@ export async function validateInvitationTokenAction(
   return {
     valid: true,
     inviterName: invitation!.createdBy.name,
+    role: invitation!.role,
+    languages: invitation!.languages.map((il) => il.language.name).sort(),
   };
 }
 

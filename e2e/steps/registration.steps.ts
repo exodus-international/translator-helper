@@ -23,6 +23,10 @@ When('I open the invitation link signed out', async ({ page, world, context }) =
   await page.goto(world.inviteUrl);
 });
 
+Then('I should see that I am joining as a {string} for {string}', async ({ page }, role: string, language: string) => {
+  await expect(page.getByText(`You are joining as a ${role} for ${language}.`)).toBeVisible();
+});
+
 When('I open the invitation {string}', async ({ page }, token: string) => {
   await page.goto(`/register/${token}`);
 });

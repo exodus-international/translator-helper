@@ -6,6 +6,11 @@ export const INVITATION_ROLES = [ProjectRole.TRANSLATOR, ProjectRole.REVIEWER] a
 
 export type InvitationRole = (typeof INVITATION_ROLES)[number];
 
+/** What the registration page tells someone who is not signed in yet. */
+export type InvitationPreview =
+  | { valid: true; inviterName: string; role: ProjectRole; languages: string[] }
+  | { valid: false; reason: string };
+
 /** How long a link lasts when nobody says. */
 export const INVITATION_DEFAULT_DAYS: Record<InvitationRole, number> = { TRANSLATOR: 30, REVIEWER: 21 };
 
