@@ -90,6 +90,28 @@ When('I create an invitation', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Create' }).click();
 });
 
+When('I create a {string} invitation for {string}', async ({ page }, role: string, language: string) => {
+  await page.getByRole('tab', { name: 'Invitations' }).click();
+  await page.getByRole('button', { name: 'Create Invitation' }).click();
+
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: 'Role' }).click();
+  await page.getByRole('option', { name: role }).click();
+  await dialog.getByRole('checkbox', { name: new RegExp(language) }).check();
+  await dialog.getByRole('button', { name: 'Create' }).click();
+});
+
+Then('the newest invitation should be listed as {string}', async ({ page }, role: string) => {
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  // The list is newest first.
+  const card = page.locator('[data-slot="card"]').filter({ has: page.locator('code') }).first();
+  await expect(card.getByText(role, { exact: true })).toBeVisible();
+});
+
+Then('{string} should have the role {string} on the team', async ({ page }, name: string, role: string) => {
+  await expect(page.getByRole('combobox', { name: `Role of ${name}` })).toContainText(role);
+});
+
 Then('I should be given an invitation link', async ({ page, world }) => {
   const dialog = page.getByRole('dialog');
   // The dialog swaps to a read-only field holding the link once it is made.

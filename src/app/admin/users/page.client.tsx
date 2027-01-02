@@ -1,6 +1,7 @@
 'use client';
 
 import { actionErrorMessage } from '@/lib/action-error';
+import { throwIfRefused } from '@/lib/action-refusal';
 import Link from 'next/link';
 import { UserAvatar } from '@/components/user-avatar';
 import { DataTable } from '@/components/data-table/data-table';
@@ -42,6 +43,7 @@ import {
   getInvitationDisplayStatus,
   type InvitationDisplayStatus,
 } from '@/domain/invitation/invitation.display-status';
+import { INVITATION_ROLES, invitationNeedsLanguage, type InvitationRole } from '@/domain/invitation/invitation.types';
 import { buildUserCsv } from '@/domain/user/user-csv';
 import { compareByLanguageThenName, matchesSearch } from '@/domain/user/user-table';
 import { formatExactDateTime, formatLastActive, formatUnambiguousDate } from '@/lib/format';
@@ -245,6 +247,7 @@ export default function UsersClient({
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [maxUses, setMaxUses] = useState('');
   const [expiresInDays, setExpiresInDays] = useState('30');
+  const [inviteRole, setInviteRole] = useState<InvitationRole>(ProjectRole.TRANSLATOR);
   const [inviteLanguageIds, setInviteLanguageIds] = useState<string[]>([]);
   const [createdInviteUrl, setCreatedInviteUrl] = useState<string | null>(null);
   const [invitationFilter, setInvitationFilter] = useState<InvitationFilter>('active');
@@ -456,11 +459,14 @@ export default function UsersClient({
     setLoading(true);
     try {
       const expiresAt = expiresInDays ? new Date(Date.now() + Number(expiresInDays) * 24 * 60 * 60 * 1000) : undefined;
-      const result = await createInvitationAction({
-        maxUses: maxUses ? Number(maxUses) : null,
-        expiresAt,
-        languageIds: inviteLanguageIds.length > 0 ? inviteLanguageIds : undefined,
-      });
+      const result = throwIfRefused(
+        await createInvitationAction({
+          role: inviteRole,
+          maxUses: maxUses ? Number(maxUses) : null,
+          expiresAt,
+          languageIds: inviteLanguageIds.length > 0 ? inviteLanguageIds : undefined,
+        }),
+      );
       setCreatedInviteUrl(result.inviteUrl);
       setInvitations([
         {
@@ -471,7 +477,7 @@ export default function UsersClient({
         },
         ...invitations,
       ]);
-      capture('invitation_created');
+      capture('invitation_created', { role: inviteRole });
       toast.success('Invitation created');
     } catch (error: any) {
       console.error('Error creating invitation:', error);
@@ -508,9 +514,12 @@ export default function UsersClient({
     setCreateDialogOpen(false);
     setMaxUses('');
     setExpiresInDays('30');
+    setInviteRole(ProjectRole.TRANSLATOR);
     setInviteLanguageIds([]);
     setCreatedInviteUrl(null);
   };
+
+  const inviteLanguageMissing = invitationNeedsLanguage(inviteRole, inviteLanguageIds);
 
   const toggleInviteLanguage = (languageId: string) => {
     setInviteLanguageIds((prev) =>
@@ -1248,6 +1257,25 @@ export default function UsersClient({
           ) : (
             <form onSubmit={handleCreateInvitation} className="space-y-4">
               <div>
+                <Label htmlFor="invite-role">Role</Label>
+                <Select
+                  value={inviteRole}
+                  onValueChange={(value) => setInviteRole((value ?? inviteRole) as InvitationRole)}
+                  items={PROJECT_ROLE_LABELS}
+                >
+                  <SelectTrigger id="invite-role" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {INVITATION_ROLES.map((role) => (
+                      <SelectItem key={role} value={role}>
+                        {PROJECT_ROLE_LABELS[role]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
                 <Label htmlFor="max-uses">Max Uses</Label>
                 <Input
                   id="max-uses"
@@ -1293,15 +1321,25 @@ export default function UsersClient({
                     ))}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Users registering with this link will be assigned these languages.
+                    Everyone who registers with this link becomes a {PROJECT_ROLE_LABELS[inviteRole]} on these
+                    languages.
                   </p>
                 </div>
+              )}
+              {inviteLanguageMissing && (
+                <p id="invite-language-missing" className="text-sm text-destructive">
+                  A Reviewer invitation needs at least one language.
+                </p>
               )}
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={resetCreateDialog}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={loading}>
+                <Button
+                  type="submit"
+                  disabled={loading || inviteLanguageMissing}
+                  aria-describedby={inviteLanguageMissing ? 'invite-language-missing' : undefined}
+                >
                   <Link2 className="h-4 w-4 mr-2" />
                   {loading ? 'Creating...' : 'Create'}
                 </Button>

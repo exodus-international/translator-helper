@@ -1,5 +1,5 @@
 import { userBrief } from '@/domain/user/user.select';
-import { InvitationStatus } from '@/generated/prisma/enums';
+import { InvitationStatus, ProjectRole } from '@/generated/prisma/enums';
 import prisma from '@/lib/db';
 
 export async function createInvitation(
@@ -7,6 +7,7 @@ export async function createInvitation(
   maxUses: number | null,
   expiresAt: Date,
   createdById: string,
+  role: ProjectRole,
   languageIds?: string[],
 ) {
   return prisma.invitation.create({
@@ -15,6 +16,7 @@ export async function createInvitation(
       maxUses,
       expiresAt,
       createdById,
+      role,
       languages:
         languageIds && languageIds.length > 0
           ? { create: languageIds.map((languageId) => ({ languageId })) }

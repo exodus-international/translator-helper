@@ -30,8 +30,7 @@ export async function getUserLanguages(userId: string) {
 
 /**
  * Replaces the user's language assignments, preserving the role on languages
- * the user already had. Languages added here start at the lowest role
- * (TRANSLATOR).
+ * the user already had. Languages added here get `role`.
  *
  * Only registration calls this: a user accepting an invitation has no
  * memberships yet, so replacing the whole set cannot take a role away. It was
@@ -39,7 +38,7 @@ export async function getUserLanguages(userId: string) {
  * language and re-ticking it demoted a Project Manager to Translator without
  * saying so. That screen writes through `setUserLanguageRole` now.
  */
-export async function setUserLanguages(userId: string, languageIds: string[]) {
+export async function setUserLanguages(userId: string, languageIds: string[], role: ProjectRole) {
   await prisma.$transaction([
     prisma.userLanguage.deleteMany({
       where: {
@@ -51,7 +50,7 @@ export async function setUserLanguages(userId: string, languageIds: string[]) {
     ...languageIds.map((languageId) =>
       prisma.userLanguage.upsert({
         where: { userId_languageId: { userId, languageId } },
-        create: { userId, languageId, role: ProjectRole.TRANSLATOR },
+        create: { userId, languageId, role },
         update: {},
       }),
     ),

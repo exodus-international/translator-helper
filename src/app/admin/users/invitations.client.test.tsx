@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { InvitationStatus, ProjectRole } from '@/generated/prisma/enums';
@@ -62,4 +62,51 @@ test('an inactive invitation still shows the role it granted', async () => {
   await user.click(screen.getByRole('tab', { name: /inactive/i }));
   assert.equal(screen.getAllByText('Reviewer').length, 1);
   assert.equal(screen.getAllByText('Translator').length, 1);
+});
+
+async function openCreateDialog(user: Awaited<ReturnType<typeof openInvitations>>) {
+  await user.click(screen.getByRole('button', { name: 'Create Invitation' }));
+  return within(await screen.findByRole('dialog'));
+}
+
+async function chooseRole(user: Awaited<ReturnType<typeof openInvitations>>, role: string) {
+  await user.click(screen.getByRole('combobox', { name: 'Role' }));
+  await user.click(await screen.findByRole('option', { name: role }));
+}
+
+const isDisabled = (element: HTMLElement) => (element as HTMLButtonElement).disabled;
+
+test('a Reviewer invitation cannot be created until a language is ticked', async () => {
+  const user = await openInvitations([]);
+  const dialog = await openCreateDialog(user);
+  const create = dialog.getByRole('button', { name: 'Create' });
+  assert.match(dialog.getByRole('combobox', { name: 'Role' }).textContent ?? '', /Translator/);
+  assert.equal(isDisabled(create), false);
+
+  await chooseRole(user, 'Reviewer');
+  assert.equal(isDisabled(create), true);
+  assert.ok(dialog.getByText(/needs at least one language/));
+
+  await user.click(dialog.getByRole('checkbox', { name: /Slovak/ }));
+  assert.equal(isDisabled(create), false);
+  assert.equal(dialog.queryByText(/needs at least one language/), null);
+});
+
+test('the dialog offers only the roles a link may hand out', async () => {
+  const user = await openInvitations([]);
+  await openCreateDialog(user);
+  await user.click(screen.getByRole('combobox', { name: 'Role' }));
+  await screen.findByRole('option', { name: 'Reviewer' });
+  assert.ok(screen.getByRole('option', { name: /Translator/ }));
+  assert.equal(screen.getAllByRole('option').length, 2);
+});
+
+test('the dialog goes back to Translator after it is closed', async () => {
+  const user = await openInvitations([]);
+  const dialog = await openCreateDialog(user);
+  await chooseRole(user, 'Reviewer');
+  await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+
+  const reopened = await openCreateDialog(user);
+  assert.match(reopened.getByRole('combobox', { name: 'Role' }).textContent ?? '', /Translator/);
 });

@@ -21,6 +21,7 @@ import {
   listLanguageMembers,
   removeUserFromLanguage,
   setUserLanguageRole,
+  setUserLanguages,
 } from './user-language.repository';
 
 after(() => prisma.$disconnect());
@@ -163,4 +164,23 @@ describe('setUserLanguageRole and removeUserFromLanguage', () => {
     const emails = (await listLanguageMembers(slovak.id)).map((member) => member.user.email).sort();
     assert.deepEqual(emails, [SEEDED_USERS.admin, SEEDED_USERS.reviewer, SEEDED_USERS.translator]);
   });
+});
+
+describe('setUserLanguages', () => {
+  for (const role of [ProjectRole.REVIEWER, ProjectRole.TRANSLATOR]) {
+    it(`makes a newcomer ${role} on every language of their invitation, and on no other`, async () => {
+      const [czech, slovak, german] = await Promise.all(['cs', 'sk', 'de'].map((code) => seededLanguage(code)));
+      const newcomer = await prisma.user.create({
+        data: { id: `db-test-${role}`, name: 'Newcomer', email: `db-test-${role.toLowerCase()}@example.org` },
+      });
+      try {
+        await setUserLanguages(newcomer.id, [czech.id, slovak.id], role);
+        assert.equal(await getUserRoleForLanguage(newcomer.id, czech.id), role);
+        assert.equal(await getUserRoleForLanguage(newcomer.id, slovak.id), role);
+        assert.equal(await getUserRoleForLanguage(newcomer.id, german.id), null);
+      } finally {
+        await prisma.user.delete({ where: { id: newcomer.id } });
+      }
+    });
+  }
 });

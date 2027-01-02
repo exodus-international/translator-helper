@@ -128,7 +128,7 @@ The system automatically creates a **Translation Project** for each existing lan
 
 #### Step 1: Account Creation
 
-A deployer creates your account or you register at the login page. Your default role is **Translator**.
+A deployer sends you an invitation link, and you register with it. The link gives you a role, **Translator** or **Reviewer**, on the languages it was made for.
 
 #### Step 2: First Login & Language Selection
 
@@ -378,6 +378,9 @@ What happens on deploy:
 
 - View all registered users
 - Change a user's global role between **Translator** and **Deployer**
+- **Invite** people with a link, from the **Invitations** tab
+
+An invitation grants one role, **Translator** or **Reviewer**, on every language ticked when it is created. A Reviewer invitation needs at least one language. The list shows the role of each link. It cannot be changed afterwards, so if it is wrong, revoke the invitation and create another.
 
 ---
 
