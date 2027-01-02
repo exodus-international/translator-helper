@@ -43,7 +43,13 @@ import {
   getInvitationDisplayStatus,
   type InvitationDisplayStatus,
 } from '@/domain/invitation/invitation.display-status';
-import { INVITATION_ROLES, invitationNeedsLanguage, type InvitationRole } from '@/domain/invitation/invitation.types';
+import {
+  INVITATION_DEFAULT_DAYS,
+  INVITATION_ROLES,
+  invitationNeedsLanguage,
+  REVIEWER_INVITATION_MAX_DAYS,
+  type InvitationRole,
+} from '@/domain/invitation/invitation.types';
 import { buildUserCsv } from '@/domain/user/user-csv';
 import { compareByLanguageThenName, matchesSearch } from '@/domain/user/user-table';
 import { formatExactDateTime, formatLastActive, formatUnambiguousDate } from '@/lib/format';
@@ -246,7 +252,7 @@ export default function UsersClient({
   const [invitations, setInvitations] = useState(initialInvitations);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [maxUses, setMaxUses] = useState('');
-  const [expiresInDays, setExpiresInDays] = useState('30');
+  const [expiresInDays, setExpiresInDays] = useState(String(INVITATION_DEFAULT_DAYS.TRANSLATOR));
   const [inviteRole, setInviteRole] = useState<InvitationRole>(ProjectRole.TRANSLATOR);
   const [inviteLanguageIds, setInviteLanguageIds] = useState<string[]>([]);
   const [createdInviteUrl, setCreatedInviteUrl] = useState<string | null>(null);
@@ -458,12 +464,11 @@ export default function UsersClient({
     e.preventDefault();
     setLoading(true);
     try {
-      const expiresAt = expiresInDays ? new Date(Date.now() + Number(expiresInDays) * 24 * 60 * 60 * 1000) : undefined;
       const result = throwIfRefused(
         await createInvitationAction({
           role: inviteRole,
           maxUses: maxUses ? Number(maxUses) : null,
-          expiresAt,
+          expiresInDays: expiresInDays ? Number(expiresInDays) : undefined,
           languageIds: inviteLanguageIds.length > 0 ? inviteLanguageIds : undefined,
         }),
       );
@@ -510,11 +515,16 @@ export default function UsersClient({
     }
   };
 
+  // The days follow the role: what was typed for one may be too long for the other.
+  const handleInviteRoleChange = (role: InvitationRole) => {
+    setInviteRole(role);
+    setExpiresInDays(String(INVITATION_DEFAULT_DAYS[role]));
+  };
+
   const resetCreateDialog = () => {
     setCreateDialogOpen(false);
     setMaxUses('');
-    setExpiresInDays('30');
-    setInviteRole(ProjectRole.TRANSLATOR);
+    handleInviteRoleChange(ProjectRole.TRANSLATOR);
     setInviteLanguageIds([]);
     setCreatedInviteUrl(null);
   };
@@ -1260,7 +1270,7 @@ export default function UsersClient({
                 <Label htmlFor="invite-role">Role</Label>
                 <Select
                   value={inviteRole}
-                  onValueChange={(value) => setInviteRole((value ?? inviteRole) as InvitationRole)}
+                  onValueChange={(value) => handleInviteRoleChange((value ?? inviteRole) as InvitationRole)}
                   items={PROJECT_ROLE_LABELS}
                 >
                   <SelectTrigger id="invite-role" className="w-full">
@@ -1275,6 +1285,18 @@ export default function UsersClient({
                   </SelectContent>
                 </Select>
               </div>
+              {inviteRole === ProjectRole.REVIEWER && (
+                <div
+                  role="note"
+                  className="border-warning/40 bg-warning/10 flex items-start gap-2.5 rounded-lg border px-3 py-2.5"
+                >
+                  <Shield className="text-warning mt-0.5 size-4 shrink-0" aria-hidden />
+                  <p className="text-xs">
+                    Anyone with this link can register as a reviewer until it expires. For security it lasts at most{' '}
+                    {REVIEWER_INVITATION_MAX_DAYS} days. Send it only to the people you mean to invite.
+                  </p>
+                </div>
+              )}
               <div>
                 <Label htmlFor="max-uses">Max Uses</Label>
                 <Input
@@ -1295,9 +1317,10 @@ export default function UsersClient({
                   id="expires-in"
                   type="number"
                   min="1"
+                  max={inviteRole === ProjectRole.REVIEWER ? REVIEWER_INVITATION_MAX_DAYS : undefined}
                   value={expiresInDays}
                   onChange={(e) => setExpiresInDays(e.target.value)}
-                  placeholder="30"
+                  placeholder={String(INVITATION_DEFAULT_DAYS[inviteRole])}
                 />
               </div>
               {availableLanguages.length > 0 && (

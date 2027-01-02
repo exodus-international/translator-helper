@@ -380,7 +380,7 @@ What happens on deploy:
 - Change a user's global role between **Translator** and **Deployer**
 - **Invite** people with a link, from the **Invitations** tab
 
-An invitation grants one role, **Translator** or **Reviewer**, on every language ticked when it is created. A Reviewer invitation needs at least one language. The list shows the role of each link. It cannot be changed afterwards, so if it is wrong, revoke the invitation and create another.
+An invitation grants one role, **Translator** or **Reviewer**, on every language ticked when it is created. A Reviewer invitation needs at least one language and lasts at most 21 days, because anyone holding the link can register as a reviewer until it expires. The list shows the role of each link. It cannot be changed afterwards, so if it is wrong, revoke the invitation and create another.
 
 ---
 
