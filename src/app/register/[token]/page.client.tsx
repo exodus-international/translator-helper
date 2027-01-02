@@ -8,19 +8,28 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { capture } from '@/lib/analytics';
+import { PROJECT_ROLE_LABELS } from '@/constants/project-role';
 import { registerWithInviteAction } from '@/domain/invitation/invitation.actions';
+import type { InvitationPreview } from '@/domain/invitation/invitation.types';
+import type { ProjectRole } from '@/generated/prisma/enums';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-type ValidationResult =
-  | { valid: true; inviterName: string }
-  | { valid: false; reason: string };
+/** The stored role can be any project role, though a link only ever grants the first two. */
+const ROLE_DESCRIPTIONS: Record<ProjectRole, string> = {
+  TRANSLATOR: 'You will translate documents and send them for review.',
+  REVIEWER: 'You will check translations, suggest changes and approve the ones that are ready.',
+  EDITOR: 'You will translate and review documents.',
+  PROJECT_MANAGER: 'You will manage the team and its translations.',
+};
+
+const languageList = new Intl.ListFormat('en', { type: 'conjunction' });
 
 interface RegisterClientProps {
   token: string;
-  validation: ValidationResult;
+  validation: InvitationPreview;
 }
 
 export default function RegisterClient({ token, validation }: RegisterClientProps) {
@@ -73,6 +82,17 @@ export default function RegisterClient({ token, validation }: RegisterClientProp
           <p className="text-muted-foreground">
             You were invited by {validation.inviterName}
           </p>
+        </div>
+
+        <div className="bg-muted/50 mb-4 rounded-lg border px-3 py-2.5 text-center text-sm">
+          <p>
+            You are joining as a <strong>{PROJECT_ROLE_LABELS[validation.role]}</strong>
+            {validation.languages.length > 0 && <> for {languageList.format(validation.languages)}</>}.
+          </p>
+          <p className="text-muted-foreground mt-1">{ROLE_DESCRIPTIONS[validation.role]}</p>
+          {validation.languages.length === 0 && (
+            <p className="text-muted-foreground mt-1">An administrator will assign your languages.</p>
+          )}
         </div>
 
         <form onSubmit={handleRegister} className="space-y-4">

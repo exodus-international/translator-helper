@@ -128,7 +128,7 @@ The system automatically creates a **Translation Project** for each existing lan
 
 #### Step 1: Account Creation
 
-A deployer sends you an invitation link, and you register with it. The link gives you a role, **Translator** or **Reviewer**, on the languages it was made for.
+A deployer sends you an invitation link, and you register with it. The link gives you a role, **Translator** or **Reviewer**, on the languages it was made for. The registration page says which role and languages those are, and what the role does.
 
 #### Step 2: First Login & Language Selection
 
