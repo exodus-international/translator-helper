@@ -566,6 +566,8 @@ model Invitation {
   status      InvitationStatus     @default(ACTIVE)
   createdById String
   createdBy   User                 @relation("InvitationsCreated", fields: [createdById], references: [id], onDelete: Cascade)
+  /// The role a person who registers gets on every language of the invitation.
+  role        ProjectRole          @default(TRANSLATOR)
   languages   InvitationLanguage[]
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt

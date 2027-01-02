@@ -589,6 +589,17 @@ async function seedInvitations(users: Record<string, string>, langs: Record<stri
     data: { ...base, token: INVITE_TOKENS.valid, maxUses: null, expiresAt: daysFromNow(365) },
   });
 
+  // Open too, and it grants Reviewer, so the list has both role badges to show.
+  await prisma.invitation.create({
+    data: {
+      ...base,
+      token: INVITE_TOKENS.reviewer,
+      role: ProjectRole.REVIEWER,
+      maxUses: null,
+      expiresAt: daysFromNow(21),
+    },
+  });
+
   // Revoked while still in date and with uses left, so only the status can be
   // what refuses it.
   await prisma.invitation.create({
@@ -617,7 +628,7 @@ async function seedInvitations(users: Record<string, string>, langs: Record<stri
     },
   });
 
-  console.log(`Invitations: valid, revoked, expired, exhausted (Slovak)`);
+  console.log(`Invitations: valid, reviewer, revoked, expired, exhausted (Slovak)`);
 }
 
 async function main() {

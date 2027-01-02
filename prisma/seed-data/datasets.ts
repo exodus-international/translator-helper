@@ -500,6 +500,8 @@ export const COMMENTS: { versionKey: string; userKey: string; content: string }[
 export const INVITE_TOKENS = {
   /** Unlimited uses, far future. Registering with it must always work. */
   valid: 'seed-invite-open-sk',
+  /** Open as well, and whoever registers with it is a Reviewer. */
+  reviewer: 'seed-invite-reviewer-sk',
   revoked: 'seed-invite-revoked',
   expired: 'seed-invite-expired',
   /** maxUses reached, so it is spent without being revoked or expired. */
