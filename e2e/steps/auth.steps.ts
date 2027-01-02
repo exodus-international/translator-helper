@@ -57,6 +57,15 @@ Given('I am signed in fresh as {string}', async ({ page }, email: string) => {
   await signInAndSettle(page, email);
 });
 
+When('{string} opens {string} instead', async ({ page, context }, email: string, target: string) => {
+  // Another person takes over the browser. The session goes with its cookie
+  // rather than through the menu, because how the last person leaves is not
+  // what such a scenario is about.
+  await context.clearCookies();
+  await signInAndSettle(page, email);
+  await page.goto(target);
+});
+
 When('I sign out', async ({ page }) => {
   // Behind the account menu in the sidebar, which is named after the person.
   await page.getByRole('button', { name: /@example\.org/ }).click();

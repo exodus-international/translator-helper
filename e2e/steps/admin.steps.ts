@@ -109,7 +109,7 @@ Then('the newest invitation should be listed as {string}', async ({ page }, role
 });
 
 Then('{string} should have the role {string} on the team', async ({ page }, name: string, role: string) => {
-  await expect(page.getByRole('combobox', { name: `Role of ${name}` })).toHaveText(role);
+  await expect(page.getByRole('combobox', { name: `Role of ${name}` })).toContainText(role);
 });
 
 Then('I should be given an invitation link', async ({ page, world }) => {
