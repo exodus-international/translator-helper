@@ -35,6 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { PROJECT_ROLE_LABELS } from '@/constants/project-role';
 import { capture } from '@/lib/analytics';
 import { createInvitationAction, revokeInvitationAction } from '@/domain/invitation/invitation.actions';
 import {
@@ -48,7 +49,7 @@ import { downloadCsv } from '@/lib/download';
 import { adminUpdateUserProfileAction, updateUserRoleAction } from '@/domain/user/user.actions';
 import { useDataTable } from '@/hooks/use-data-table';
 import { authClient } from '@/lib/auth-client';
-import { InvitationStatus, Role, TShirtSize } from '@/generated/prisma/enums';
+import { InvitationStatus, ProjectRole, Role, TShirtSize } from '@/generated/prisma/enums';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { DataTableFeatures } from '@/hooks/use-data-table';
 import {
@@ -111,6 +112,7 @@ interface Invitation {
   usedCount: number;
   expiresAt: Date;
   status: InvitationStatus;
+  role: ProjectRole;
   createdAt: Date;
   createdBy: { id: string; name: string; email: string };
   languages: Array<{ language: LanguageInfo }>;
@@ -830,7 +832,7 @@ export default function UsersClient({
             {filteredInvitations.length === 0 ? (
               <Card className="p-6 text-center text-muted-foreground">
                 {invitationFilter === 'active'
-                  ? 'No active invitations. Create one to invite translators.'
+                  ? 'No active invitations. Create one to invite translators or reviewers.'
                   : 'No inactive invitations.'}
               </Card>
             ) : (
@@ -847,6 +849,9 @@ export default function UsersClient({
                                 {truncateToken(inv.token)}
                               </code>
                               {invitationStatusBadge(displayStatus)}
+                              <Badge variant={inv.role === ProjectRole.TRANSLATOR ? 'outline' : 'default'}>
+                                {PROJECT_ROLE_LABELS[inv.role]}
+                              </Badge>
                             </div>
                             <div className="flex gap-4 mt-2 text-sm text-muted-foreground">
                               <span>

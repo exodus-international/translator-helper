@@ -25,6 +25,7 @@ export async function createInvitation(
       token: true,
       maxUses: true,
       expiresAt: true,
+      role: true,
       createdAt: true,
       languages: {
         include: { language: { select: { id: true, name: true, code: true } } },
