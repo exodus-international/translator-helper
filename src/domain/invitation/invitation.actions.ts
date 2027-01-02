@@ -15,10 +15,8 @@ import {
   rollbackInvitationUse,
 } from './invitation.repository';
 import { setUserLanguages } from '@/domain/user-language/user-language.repository';
-import { createInvitationSchema, registerWithInviteSchema } from './invitation.types';
+import { createInvitationSchema, invitationExpiry, registerWithInviteSchema } from './invitation.types';
 import { validateInvitationToken } from './invitation.validation';
-
-const DEFAULT_EXPIRY_DAYS = 30;
 
 export async function createInvitationAction(input: unknown) {
   return returnRefusals('createInvitationAction', async () => {
@@ -26,7 +24,7 @@ export async function createInvitationAction(input: unknown) {
     const parsed = parseInput(createInvitationSchema, input);
 
     const token = crypto.randomUUID();
-    const expiresAt = parsed.expiresAt ?? new Date(Date.now() + DEFAULT_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
+    const expiresAt = invitationExpiry(parsed.role, parsed.expiresInDays);
 
     const invitation = await createInvitation(
       token,

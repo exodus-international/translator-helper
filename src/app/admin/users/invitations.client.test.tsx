@@ -110,3 +110,22 @@ test('the dialog goes back to Translator after it is closed', async () => {
   const reopened = await openCreateDialog(user);
   assert.match(reopened.getByRole('combobox', { name: 'Role' }).textContent ?? '', /Translator/);
 });
+
+test('Reviewer warns about the link and limits it to 21 days, and Translator takes both back', async () => {
+  const user = await openInvitations([]);
+  const dialog = await openCreateDialog(user);
+  const days = dialog.getByLabelText('Expires In (days)') as HTMLInputElement;
+  assert.equal(days.value, '30');
+  assert.equal(days.max, '');
+  assert.equal(dialog.queryByRole('note'), null);
+
+  await chooseRole(user, 'Reviewer');
+  assert.equal(days.value, '21');
+  assert.equal(days.max, '21');
+  assert.match(dialog.getByRole('note').textContent ?? '', /until it expires.*at most 21 days/);
+
+  await chooseRole(user, 'Translator');
+  assert.equal(days.value, '30');
+  assert.equal(days.max, '');
+  assert.equal(dialog.queryByRole('note'), null);
+});
