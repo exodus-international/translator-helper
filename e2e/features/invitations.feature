@@ -26,7 +26,5 @@ Feature: Invitations
     Then I should be asked to complete my profile
     When I continue to the dashboard
     Then I should be on the dashboard
-    When I sign out
-    And I am signed in fresh as "admin@example.org"
-    And I visit "/languages/fr/team"
+    When "admin@example.org" opens "/languages/fr/team" instead
     Then "Pozvany Recenzent" should have the role "Reviewer" on the team
